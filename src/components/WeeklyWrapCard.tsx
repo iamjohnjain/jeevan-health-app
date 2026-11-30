@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { toPng } from 'html-to-image'
 import { Download, Share2, Check } from 'lucide-react'
+import { isInsideNativeApp } from '../layout/BottomNav'
 import type { WeeklyReview } from '../db'
 import './WeeklyWrapCard.css'
 
@@ -59,16 +60,38 @@ export default function WeeklyWrapCard({ review, onDone }: Props) {
   const consistency = buildConsistency(review)
   const focus = review.recommendations[0] ?? null
 
-  async function captureCard(): Promise<Blob | null> {
+  async function captureDataUrl(): Promise<string | null> {
     if (!cardRef.current) return null
-    const dataUrl = await toPng(cardRef.current, { pixelRatio: 2 })
+    return toPng(cardRef.current, { pixelRatio: 2 })
+  }
+
+  async function captureCard(): Promise<Blob | null> {
+    const dataUrl = await captureDataUrl()
+    if (!dataUrl) return null
     const res = await fetch(dataUrl)
     return res.blob()
+  }
+
+  /** Inside the iOS app the web view can't share or save files, so hand the
+      image to the native share sheet (Save Image, Messages, Instagram…). */
+  function nativeBridge() {
+    const w = window as unknown as { webkit?: { messageHandlers?: { jeevanNative?: { postMessage: (m: unknown) => void } } } }
+    return isInsideNativeApp() ? w.webkit?.messageHandlers?.jeevanNative : undefined
+  }
+
+  async function shareNatively(): Promise<boolean> {
+    const bridge = nativeBridge()
+    if (!bridge) return false
+    const dataUrl = await captureDataUrl()
+    if (!dataUrl) return true
+    bridge.postMessage({ type: 'shareImage', dataUrl, filename: `Weekly Wrap ${review.weekStart}.png` })
+    return true
   }
 
   async function handleShare() {
     setSharing(true)
     try {
+      if (await shareNatively()) return
       const blob = await captureCard()
       if (!blob) return
       const file = new File([blob], 'Weekly Wrap.png', { type: 'image/png' })
@@ -78,14 +101,20 @@ export default function WeeklyWrapCard({ review, onDone }: Props) {
       } else {
         await handleDownload(blob)
       }
-    } catch {
-      await handleDownload()
+    } catch (e) {
+      // Closing the share sheet isn't an error — don't follow it with a download.
+      if ((e as Error)?.name !== 'AbortError') await handleDownload()
     } finally {
       setSharing(false)
     }
   }
 
   async function handleDownload(preBlob?: Blob) {
+    if (!preBlob && nativeBridge()) {
+      setSharing(true)
+      try { await shareNatively() } finally { setSharing(false) }
+      return
+    }
     const blob = preBlob ?? await captureCard()
     if (!blob) return
     const url = URL.createObjectURL(blob)

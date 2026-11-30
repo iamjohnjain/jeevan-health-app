@@ -31,7 +31,14 @@ enum BridgeMessageValidator {
         case silentHealthSync
         case sessionRefreshed(accessToken: String, refreshToken: String, userId: String, email: String)
         case signOut
+        /// A rendered image (e.g. the Weekly Wrap card) to hand to the iOS
+        /// share sheet — the web view can't save or share files itself.
+        case shareImage(data: Data, filename: String)
     }
+
+    /// Ceiling for a shared image, decoded. A 2x Weekly Wrap PNG is well
+    /// under 1 MB; anything near this is not a legitimate card.
+    static let maxShareImageBytes = 10 * 1024 * 1024
 
     /// Field-length ceiling applied to every string field below — generous
     /// enough for a real JWT/UUID/email, small enough that a malformed or
@@ -71,6 +78,22 @@ enum BridgeMessageValidator {
 
         case "signOut":
             return .signOut
+
+        case "shareImage":
+            // Only an inline PNG/JPEG data URL — never a remote URL the
+            // native side would go fetch.
+            guard let dataUrl = dict["dataUrl"] as? String,
+                  dataUrl.utf8.count <= maxShareImageBytes * 4 / 3 + 64,
+                  let comma = dataUrl.firstIndex(of: ",")
+            else { return nil }
+            let header = dataUrl[..<comma]
+            guard header == "data:image/png;base64" || header == "data:image/jpeg;base64",
+                  let data = Data(base64Encoded: String(dataUrl[dataUrl.index(after: comma)...])),
+                  !data.isEmpty, data.count <= maxShareImageBytes
+            else { return nil }
+            let raw = (dict["filename"] as? String) ?? "Jeevan.png"
+            let safe = String(raw.filter { $0.isLetter || $0.isNumber || " -_.".contains($0) }.prefix(80))
+            return .shareImage(data: data, filename: safe.isEmpty ? "Jeevan.png" : safe)
 
         default:
             // Unknown message type — never forwarded to MainTabView.

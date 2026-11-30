@@ -166,6 +166,36 @@ final class WebBoundaryTests: XCTestCase {
         XCTAssertEqual(result, .openHealthSync)
     }
 
+    func test_bridge_shareImage_pngDataUrl_accepted() {
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        let result = BridgeMessageValidator.validate(
+            handlerName: "jeevanNative",
+            frame: frame(trusted: true),
+            body: ["type": "shareImage", "dataUrl": "data:image/png;base64," + png.base64EncodedString(), "filename": "Weekly Wrap 2026-11-23.png"]
+        )
+        XCTAssertEqual(result, .shareImage(data: png, filename: "Weekly Wrap 2026-11-23.png"))
+    }
+
+    func test_bridge_shareImage_rejectsRemoteUrlAndUntrustedOrigin() {
+        XCTAssertNil(BridgeMessageValidator.validate(
+            handlerName: "jeevanNative", frame: frame(trusted: true),
+            body: ["type": "shareImage", "dataUrl": "https://evil.example/x.png"]))
+        XCTAssertNil(BridgeMessageValidator.validate(
+            handlerName: "jeevanNative", frame: frame(trusted: true),
+            body: ["type": "shareImage", "dataUrl": "data:text/html;base64,PGgxPg=="]))
+        XCTAssertNil(BridgeMessageValidator.validate(
+            handlerName: "jeevanNative", frame: frame(trusted: false),
+            body: ["type": "shareImage", "dataUrl": "data:image/png;base64,iVBORw0KGgo="]))
+    }
+
+    func test_bridge_shareImage_sanitizesFilename() {
+        let result = BridgeMessageValidator.validate(
+            handlerName: "jeevanNative", frame: frame(trusted: true),
+            body: ["type": "shareImage", "dataUrl": "data:image/png;base64,iVBORw0KGgo=", "filename": "../../etc/passwd"])
+        guard case .shareImage(_, let name)? = result else { return XCTFail("expected shareImage") }
+        XCTAssertFalse(name.contains("/"))
+    }
+
     func test_bridge_trustedMainFrame_silentHealthSync_accepted() {
         let result = BridgeMessageValidator.validate(
             handlerName: "jeevanNative",

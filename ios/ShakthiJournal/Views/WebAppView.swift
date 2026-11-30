@@ -553,7 +553,36 @@ struct WebAppView: UIViewRepresentable {
                 DispatchQueue.main.async { [weak self] in
                     self?.onMessage?(["type": "signOut"])
                 }
+            case .shareImage(let data, let filename):
+                DispatchQueue.main.async { [weak self] in
+                    self?.presentShareSheet(imageData: data, filename: filename)
+                }
             }
+        }
+
+        /// iOS share sheet for an image the web app rendered (Save Image,
+        /// Messages, Instagram…). Shared as a named PNG/JPEG file so the
+        /// filename survives AirDrop/Files, falling back to a UIImage.
+        private func presentShareSheet(imageData: Data, filename: String) {
+            guard let wv = webView, isActive,
+                  var top = wv.window?.rootViewController else { return }
+            while let presented = top.presentedViewController { top = presented }
+
+            var items: [Any] = []
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+            if (try? imageData.write(to: url, options: .atomic)) != nil {
+                items.append(url)
+            } else if let image = UIImage(data: imageData) {
+                items.append(image)
+            }
+            guard !items.isEmpty else { return }
+
+            let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+            sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: url) }
+            // iPad needs an anchor; center of the web view.
+            sheet.popoverPresentationController?.sourceView = wv
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: wv.bounds.midX, y: wv.bounds.midY, width: 0, height: 0)
+            top.present(sheet, animated: true)
         }
 
         // MARK: Native → Web injection (HealthKit sync results)
