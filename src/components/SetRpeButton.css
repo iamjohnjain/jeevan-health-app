@@ -1,0 +1,86 @@
+/* Per-set RPE + note chip and its bottom sheet */
+
+.rpe-chip {
+  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+  position: relative;
+  height: 28px; padding: 0 9px; border-radius: 999px;
+  font: inherit; font-size: 12px; font-weight: 600;
+  color: var(--text-tertiary);
+  background: transparent;
+  border: 1px dashed var(--border);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.rpe-chip:active { color: var(--text-primary); border-color: var(--border-strong); }
+.rpe-chip--set {
+  color: var(--text-primary); font-weight: 700;
+  border: 1px solid transparent;
+  background-image: linear-gradient(var(--bg-elevated), var(--bg-elevated)), var(--gradient-ring);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+}
+.rpe-chip-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--gradient-brand);
+}
+
+.rpe-overlay {
+  position: fixed; inset: 0; z-index: 2000;
+  background: rgba(5, 4, 7, 0.6);
+  display: flex; align-items: flex-end; justify-content: center;
+  animation: rpeFade 0.15s ease;
+}
+@keyframes rpeFade { from { opacity: 0 } to { opacity: 1 } }
+
+.rpe-sheet {
+  width: 100%; max-width: 520px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-bottom: none;
+  border-radius: 24px 24px 0 0;
+  padding: 10px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; gap: 14px;
+  box-shadow: 0 -12px 40px -12px rgba(0, 0, 0, 0.5);
+  animation: rpeUp 0.22s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes rpeUp { from { transform: translateY(24px); opacity: 0.6 } to { transform: none; opacity: 1 } }
+
+.rpe-grabber { width: 36px; height: 5px; border-radius: 3px; background: var(--border-strong); align-self: center; }
+.rpe-head { display: flex; flex-direction: column; gap: 3px; }
+.rpe-title { font-size: 18px; font-weight: 700; color: var(--text-primary); }
+.rpe-sub { font-size: 13px; color: var(--text-secondary); }
+
+.rpe-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rpe-opt {
+  height: 44px; border-radius: 12px;
+  font: inherit; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-subtle);
+  cursor: pointer;
+}
+.rpe-opt--on {
+  color: #fff;
+  border-color: transparent;
+  background: var(--gradient-brand);
+  box-shadow: 0 6px 16px -8px rgba(139, 76, 224, 0.7);
+}
+.rpe-meaning { margin: -4px 2px 0; font-size: 13px; color: var(--text-secondary); min-height: 1.4em; }
+
+.rpe-note-label { font-size: 12px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-secondary); margin: 0 2px -8px; }
+.rpe-note {
+  width: 100%; box-sizing: border-box; resize: none;
+  font: inherit; font-size: 15px; line-height: 1.4;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px; padding: 10px 12px;
+}
+.rpe-note:focus { outline: none; border-color: rgba(166, 107, 245, 0.6); }
+
+.rpe-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+.rpe-clear, .rpe-save {
+  height: 48px; border-radius: 14px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.rpe-clear { color: var(--text-secondary); background: var(--bg-card); border: 1px solid var(--border); }
+.rpe-save { color: #fff; border: none; background: var(--gradient-brand); box-shadow: 0 8px 18px -8px rgba(139, 76, 224, 0.6); }

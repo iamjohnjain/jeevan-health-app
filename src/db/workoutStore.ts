@@ -265,6 +265,27 @@ export async function getLastExercisePerformance(exerciseName: string): Promise<
   }
 }
 
+/** This exercise's sets (with any RPE + notes) from the most recent session
+    before `beforeDate`, for the set coach. Empty when never done. */
+export async function getLastSessionSets(exerciseName: string, beforeDate = localDateStr()): Promise<{
+  date: string; sets: ExerciseSet[]; notes?: string
+} | null> {
+  if (!exerciseName.trim()) return null
+  const db = await getDB()
+  const all = await db.getAll('workouts')
+  const nameLower = exerciseName.toLowerCase().trim()
+  const sorted = all
+    .filter(w => w.date < beforeDate && w.exercises?.length)
+    .sort((a, b) => b.date.localeCompare(a.date))
+  for (const w of sorted) {
+    const ex = w.exercises.find(e => !e.isBreak && e.name.toLowerCase().trim() === nameLower)
+    if (ex && ex.sets.some(s => !s.isWarmup && s.reps > 0 && s.weightLbs > 0)) {
+      return { date: w.date, sets: ex.sets, notes: ex.notes }
+    }
+  }
+  return null
+}
+
 export interface NextSetSuggestion {
   weightLbs: number
   reps: number

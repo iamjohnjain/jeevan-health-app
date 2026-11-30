@@ -1,10 +1,12 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import {
   X, Plus, Check, ChevronDown,
-  Dumbbell, RotateCcw, Flame, Camera, Mic, Loader2, Play, Pause,
+  Dumbbell, RotateCcw, Flame, Camera, Mic, Loader2, Play, Pause, Lightbulb,
 } from 'lucide-react'
-import { saveWorkout, getLastExercisePerformance, EXERCISE_LIBRARY, WORKOUT_TYPES } from '../db/workoutStore'
+import { saveWorkout, getLastExercisePerformance, getLastSessionSets, EXERCISE_LIBRARY, WORKOUT_TYPES } from '../db/workoutStore'
+import { coachNextSet } from '../lib/setCoach'
+import SetRpeButton from '../components/SetRpeButton'
 import { getAllExerciseNames, capitalizeExerciseName, rememberCustomExercise } from '../db/trainingStore'
 import type { WorkoutSession, WorkoutExerciseEntry, ExerciseSet } from '../db'
 import { useRestTimer } from '../hooks/useRestTimer'
@@ -28,6 +30,7 @@ interface ActiveSet extends ExerciseSet {
 interface ActiveExercise {
   name: string
   notes: string
+  equipment?: string
   sets: ActiveSet[]
   lastPerf?: { weight: number; reps: number; date: string } | null
 }
@@ -51,6 +54,7 @@ function toActiveExercises(entries: WorkoutExerciseEntry[]): ActiveExercise[] {
     .map(e => ({
       name: e.name,
       notes: e.notes ?? '',
+      equipment: e.equipment,
       sets: e.sets.map(s => ({ ...s, done: false })),
       lastPerf: null,
     }))
@@ -269,7 +273,13 @@ function SetRow({
         placeholder="reps"
         onChange={e => onChange({ reps: +e.target.value || 0 })}
       />
-      {isNewPR && set.done && <span className="aw-pr-badge">PR</span>}
+      <span className="aw-set-extras">
+        {isNewPR && set.done && <span className="aw-pr-badge">PR</span>}
+        {!set.isWarmup && (
+          <SetRpeButton rpe={set.rpe} note={set.note} setLabel={`set ${setNum}`}
+            onChange={p => onChange({ rpe: p.rpe, note: p.note })} />
+        )}
+      </span>
       <button
         className={`aw-set-done-btn ${set.done ? 'aw-set-done-btn--checked' : ''}`}
         onClick={onDone}
@@ -295,6 +305,26 @@ function ExerciseBlock({
 }) {
   const prLbs = prMap.get(ex.name)
   const last  = ex.lastPerf
+  const [lastSets, setLastSets] = useState<ExerciseSet[]>([])
+  useEffect(() => {
+    getLastSessionSets(ex.name).then(r => setLastSets(r?.sets ?? []))
+  }, [ex.name])
+  // Live coaching: only sets actually completed count, so the hint moves
+  // forward set by set — and rating a set (RPE / note) re-plans the next one.
+  const hint = useMemo(
+    () => coachNextSet(lastSets, ex.sets.filter(s => s.done), ex.equipment ?? ex.sets[0]?.equipment),
+    [lastSets, ex.sets, ex.equipment],
+  )
+  const nextOpen = ex.sets.findIndex(s => !s.done)
+
+  function applyHint() {
+    if (!hint) return
+    if (nextOpen >= 0) {
+      onUpdate({ sets: ex.sets.map((s, i) => i === nextOpen ? { ...s, weightLbs: hint.weightLbs, reps: hint.reps } : s) })
+    } else {
+      onUpdate({ sets: [...ex.sets, { weightLbs: hint.weightLbs, reps: hint.reps, done: false }] })
+    }
+  }
 
   function addSet() {
     const lastSet  = ex.sets[ex.sets.length - 1]
@@ -338,8 +368,18 @@ function ExerciseBlock({
         </button>
       </div>
 
+      {hint && (
+        <div className={`aw-coach aw-coach--${hint.tone}`} aria-live="polite">
+          <Lightbulb size={13} className="aw-coach-icon" />
+          <span className="aw-coach-text">{hint.message}</span>
+          <button type="button" className="aw-coach-use" data-no-press-glow onClick={applyHint}>
+            {nextOpen >= 0 ? `Set ${nextOpen + 1}: ` : 'Add '}{hint.weightLbs} × {hint.reps}
+          </button>
+        </div>
+      )}
+
       <div className="aw-sets-header">
-        <span>Set</span><span /><span>Weight</span><span /><span>Reps</span><span />
+        <span>Set</span><span /><span>Weight</span><span /><span>Reps</span><span /><span />
       </div>
 
       {ex.sets.map((set, i) => (
@@ -472,6 +512,7 @@ export default function ActiveWorkout({ prMap, profile, onFinish, onClose, initi
       .map(e => ({
         name: e.name,
         notes: e.notes || undefined,
+        equipment: e.equipment,
         sets: e.sets.filter(s => s.done).map(s => {
           const e1rm = !s.isWarmup && s.reps > 0 ? +(s.weightLbs * (1 + s.reps / 30)).toFixed(1) : undefined
           const currentPR = prMap.get(e.name) ?? 0
@@ -481,6 +522,8 @@ export default function ActiveWorkout({ prMap, profile, onFinish, onClose, initi
             e1rm,
             isPR: e1rm != null && e1rm > currentPR,
             isWarmup: s.isWarmup,
+            rpe: s.isWarmup ? undefined : s.rpe,
+            note: s.note || undefined,
           }
         }),
       }))

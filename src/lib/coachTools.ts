@@ -451,6 +451,9 @@ async function execGetHealthContext() {
       currentLoggingStreak: nutritionStreak,
     },
     workouts: {
+      // Read alongside recent[].exercises[].sets[].rpe / .note (both optional —
+      // many sets won't have them; that's normal, don't nag about it).
+      rpeGuide: 'Per-set RPE is the user\'s own effort rating on a reps-in-reserve scale: 10 = nothing left, 9 = 1 rep left, 8 = 2 left, 7 = 3 left, 6 = easy. Progression is the goal but keep it realistic: RPE ≤ 8 on a top set means there is room to add a small amount (one plate step / a rep); RPE 9–9.5 means hold the weight and own it before adding; RPE 10 means back off ~5%. Any note mentioning pain, tweaks or injury overrides progression — suggest lighter work or a swap and to stop if it persists. Quote their own notes back when relevant.',
       currentStreak: workoutStreak,
       recent: recentWorkouts.map(w => ({
         date: w.date,
@@ -458,7 +461,22 @@ async function execGetHealthContext() {
         title: w.title,
         type: w.type,
         durationMin: w.durationMin,
-        exercises: w.exercises.map(e => e.name),
+        // Full set detail incl. the user's optional per-set RPE (6–10,
+        // reps-in-reserve scale) and notes — use these to judge whether to
+        // progress (RPE ≤ 8 → room to add), hold (RPE 9–9.5) or back off
+        // (RPE 10, or any note about pain). Warm-ups are excluded.
+        exercises: w.exercises.filter(e => !e.isBreak).map(e => ({
+          name: e.name,
+          ...(e.notes ? { notes: e.notes } : {}),
+          sets: e.sets.filter(st => !st.isWarmup && st.reps > 0).map(st => ({
+            weightLbs: st.weightLbs,
+            reps: st.reps,
+            ...(st.rpe != null ? { rpe: st.rpe } : {}),
+            ...(st.note ? { note: st.note } : {}),
+          })),
+        })),
+        ...(w.rpe != null ? { sessionRpe: w.rpe } : {}),
+        ...(w.notes ? { sessionNotes: w.notes } : {}),
       })),
       // Muscle regions actually trained in the last 7 days — a coarse
       // "what did they touch" list; muscleStatus below is the real signal

@@ -24,10 +24,12 @@ import {
   saveWorkout, updateWorkout, deleteWorkout, getAllTimePRs, annotateExercises, estimateOneRM,
   getWorkoutsForDate, getWorkoutDateTypes, getCurrentWorkoutStreak,
   getWorkoutsForWeekDates,
-  getLastExercisePerformance, suggestNextWorkingSet,
+  getLastExercisePerformance, getLastSessionSets,
   WORKOUT_TYPES, CARDIO_SUBTYPES, EXERCISE_LIBRARY,
 } from '../db/workoutStore'
-import type { ExerciseLastPerf, NextSetSuggestion } from '../db/workoutStore'
+import type { ExerciseLastPerf } from '../db/workoutStore'
+import { coachNextSet } from '../lib/setCoach'
+import SetRpeButton from '../components/SetRpeButton'
 import {
   seedExerciseLibraryIfEmpty,
   getAllExerciseNames, capitalizeExerciseName,
@@ -213,6 +215,10 @@ function SetRow({
         </button>
         {e1rm && <span className="set-e1rm">{e1rm} 1RM</span>}
         {isPR && <span className="set-pr-badge">PR!</span>}
+        {!set.isWarmup && (
+          <SetRpeButton rpe={set.rpe} note={set.note} setLabel={`set ${idx + 1}`}
+            onChange={p => onChange({ ...set, rpe: p.rpe, note: p.note })} />
+        )}
         <button className="set-remove" onClick={onRemove} aria-label="Remove set">×</button>
       </div>
 
@@ -257,13 +263,20 @@ function ExerciseBlock({
   // excluded from e1RM/PR and the progressive-overload suggestion.
   const volume = ex.sets.reduce((n, s) => n + (s.isWarmup ? 0 : s.weightLbs * s.reps), 0)
   const [lastPerf, setLastPerf] = useState<ExerciseLastPerf | null>(null)
-  const [suggestion, setSuggestion] = useState<NextSetSuggestion | null>(null)
+  const [lastSets, setLastSets] = useState<ExerciseSet[]>([])
 
   useEffect(() => {
-    if (!ex.name.trim()) { setLastPerf(null); setSuggestion(null); return }
+    if (!ex.name.trim()) { setLastPerf(null); setLastSets([]); return }
     getLastExercisePerformance(ex.name).then(setLastPerf)
-    suggestNextWorkingSet(ex.name, ex.equipment).then(setSuggestion)
+    getLastSessionSets(ex.name).then(r => setLastSets(r?.sets ?? []))
   }, [ex.name, ex.equipment])
+
+  // Re-computed on every edit, so rating a set (RPE / note) immediately
+  // changes the advice for the next one.
+  const suggestion = useMemo(
+    () => coachNextSet(lastSets, ex.sets as ExSet[], ex.equipment),
+    [lastSets, ex.sets, ex.equipment],
+  )
 
   function addSet() {
     const last = ex.sets[ex.sets.length - 1]
@@ -307,9 +320,9 @@ function ExerciseBlock({
       )}
 
       {suggestion && (
-        <div className="exercise-suggestion">
+        <div className={`exercise-suggestion exercise-suggestion--${suggestion.tone}`} aria-live="polite">
           <Lightbulb size={13} className="exercise-suggestion-icon" />
-          <span className="exercise-suggestion-text">{suggestion.reason}</span>
+          <span className="exercise-suggestion-text">{suggestion.message}</span>
           <button className="exercise-suggestion-use" onClick={useSuggestion}>
             Use {suggestion.weightLbs} × {suggestion.reps}
           </button>

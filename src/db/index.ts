@@ -59,7 +59,8 @@ export interface ExerciseSet {
   weightLbs: number
   e1rm?: number       // Epley: weight * (1 + reps/30)
   isPR?: boolean
-  rpe?: number        // per-set RPE
+  rpe?: number        // per-set RPE (6–10, optional) — drives the set coach hints
+  note?: string       // optional per-set note ("grip slipping", "knee felt off")
   equipment?: string  // 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'smith' | 'bodyweight'
   isWarmup?: boolean  // excluded from e1RM/PR, volume, and progressive-overload suggestions
 }
