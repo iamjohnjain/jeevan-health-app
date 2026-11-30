@@ -1,3 +1,5 @@
+import { progressionStep } from './exerciseScience'
+
 /**
  * Set coach — turns what the user has logged (weight, reps, and the optional
  * per-set RPE + note) into the next-set hint shown on every exercise, both
@@ -9,7 +11,8 @@
  * - RPE and notes are optional. With no RPE it falls back to the rep-based
  *   rule the app always used, so skipping them never breaks anything.
  * - A note that mentions pain/injury always wins: no increases, keep it light.
- * - Jumps stay small and realistic (one equipment increment, or −5% to back off).
+ * - Jumps stay small and realistic: ~2–10% of the load rounded to real plates
+ *   (progressionStep in exerciseScience.ts), or −5% to back off.
  */
 
 export interface CoachSet {
@@ -50,8 +53,9 @@ export function mentionsPain(note?: string): boolean {
   return !!note && PAIN_WORDS.test(note)
 }
 
-export function weightIncrement(equipment?: string): number {
-  return equipment === 'dumbbell' ? 5 : equipment === 'bodyweight' ? 0 : 10
+/** Realistic load step (~2–10% of the weight, rounded to loadable plates). */
+export function weightIncrement(equipment?: string, weightLbs = 200): number {
+  return progressionStep(weightLbs, equipment)
 }
 
 const roundTo = (n: number, step: number) => Math.max(0, Math.round(n / step) * step)
@@ -81,13 +85,13 @@ function quoteNote(note?: string): string {
  * @param equipment    for the weight increment (dumbbell +5, bodyweight 0, else +10)
  */
 export function coachNextSet(lastSession: CoachSet[], current: CoachSet[], equipment?: string): CoachHint | null {
-  const inc = weightIncrement(equipment)
 
   // ── Live: react to the most recent working set done in this workout ──
   const doneToday = current.filter(isWorking)
   const latest = doneToday[doneToday.length - 1]
   if (latest) {
     const { weightLbs: w, reps: r, rpe, note } = latest
+    const inc = weightIncrement(equipment, w)
     if (mentionsPain(note)) {
       return { weightLbs: roundTo(w * 0.9, 2.5), reps: r, tone: 'caution', live: true,
         message: `You noted "${quoteNote(note)}". Go lighter (−10%) or stop if it continues.` }
@@ -124,6 +128,7 @@ export function coachNextSet(lastSession: CoachSet[], current: CoachSet[], equip
       message: 'Rate a set (RPE) and hints will adapt as you go.' }
   }
   const { weightLbs: w, reps: r, rpe } = top
+  const inc = weightIncrement(equipment, w)
   const lastNote = lastSession.map(s => s.note).find(n => n && n.trim())
   const anyPain = lastSession.some(s => mentionsPain(s.note))
   const prefix = `Last time: ${w} lbs × ${r}${rpe != null ? ` @ RPE ${rpe}` : ''}.`

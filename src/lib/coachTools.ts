@@ -24,6 +24,8 @@ import { DEFAULT_GOALS } from '../hooks/useNutritionSettings'
 import { localDateStr, kgToLbs, addLocalDays } from '../data/config'
 import { regionsForExerciseNames, REGION_LABEL, type VisualRegion } from './muscleMap'
 import { computeMuscleLoad } from '../hooks/useMuscleLoad'
+import { hrMax, intensityZones, estimate1RM, PRESCRIPTION_RULES, WEEKLY_TARGETS } from './exerciseScience'
+import { ageFromDob } from './nutritionMath'
 
 export interface GroqToolDef {
   type: 'function'
@@ -94,7 +96,7 @@ export const COACH_TOOLS: GroqToolDef[] = [
     type: 'function',
     function: {
       name: 'propose_workout',
-      description: "Hand the user a concrete workout plan to review — exercises, sets, reps — WITHOUT logging or saving it. Call this (not log_workout or create_template directly) whenever you're recommending a specific session, so the app can show it with 'Save as Template' / 'Log for Today' buttons the user can tap, or reply to adjust it first. Call it again with a revised plan if they ask for changes.",
+      description: "Hand the user a concrete workout plan to review — exercises, sets, reps — WITHOUT logging or saving it. Call this (not log_workout or create_template directly) whenever you're recommending a specific session, so the app can show it with 'Save as Template' / 'Log for Today' buttons the user can tap, or reply to adjust it first. Call it again with a revised plan if they ask for changes. Before building it, call get_health_context and follow exercisePrescription (rules + the user's estimated 1RMs, zones and recent RPE/notes): pick sets/reps/% of 1RM for their goal, progress loads only ~2–10% when recent RPE ≤ 8, and keep it realistic.",
       parameters: {
         type: 'object',
         properties: {
@@ -159,7 +161,7 @@ export const COACH_TOOLS: GroqToolDef[] = [
     type: 'function',
     function: {
       name: 'create_template',
-      description: 'Save a reusable workout template the user can start from later.',
+      description: "Save a reusable workout template the user can start from later. Before building it, call get_health_context and follow exercisePrescription (rules + the user's estimated 1RMs, zones and recent RPE/notes): pick sets/reps/% of 1RM for their goal, progress loads only ~2–10% when recent RPE ≤ 8, and keep it realistic.",
       parameters: {
         type: 'object',
         properties: {
@@ -386,6 +388,34 @@ async function execGetHealthContext() {
     getWorkoutsByDateRange(weekAgo, today),
     computeMuscleLoad(weekAgo, today),
   ])
+  const last60 = await getWorkoutsByDateRange(addLocalDays(today, -59), today)
+
+  // The user's own numbers from the exercise-science formulas, so targets
+  // the coach gives (zones, loads) are personal, not generic.
+  const age = ageFromDob(profile?.dob)
+  const restingHr = snapshots.map(sn => sn.restingHeartRate).find(v => v != null && v > 0)
+  const bestE1rm = new Map<string, { e1rm: number; weightLbs: number; reps: number; date: string }>()
+  for (const w of last60) {
+    for (const e of w.exercises ?? []) {
+      if (e.isBreak) continue
+      for (const st of e.sets) {
+        if (st.isWarmup || st.reps <= 0 || st.weightLbs <= 0 || st.reps > 15) continue
+        const est = estimate1RM(st.weightLbs, st.reps)
+        const cur = bestE1rm.get(e.name)
+        if (!cur || est > cur.e1rm) bestE1rm.set(e.name, { e1rm: Math.round(est), weightLbs: st.weightLbs, reps: st.reps, date: w.date })
+      }
+    }
+  }
+  const userNumbers = {
+    ageYears: age ?? null,
+    restingHeartRate: restingHr ?? null,
+    estimatedMaxHeartRate: age != null ? hrMax(age) : null,
+    aerobicZonesBpm: age != null ? intensityZones(age, restingHr) : null,
+    estimated1RMs: [...bestE1rm.entries()]
+      .sort((a, b) => b[1].e1rm - a[1].e1rm)
+      .slice(0, 12)
+      .map(([name, v]) => ({ exercise: name, e1rmLbs: v.e1rm, from: `${v.weightLbs} × ${v.reps}`, date: v.date })),
+  }
 
   // Which visual muscle regions got trained in the last 7 days — lets the
   // model reason about split/recovery ("hit chest yesterday, legs are
@@ -449,6 +479,13 @@ async function execGetHealthContext() {
       last7DaysAvgProteinG: avg(nutritionDays.filter(s => s.proteinG != null).map(s => s.proteinG!)),
       daysLoggedLast7: nutritionDays.length,
       currentLoggingStreak: nutritionStreak,
+    },
+    // Source of truth for workout, template and coaching advice: standard
+    // exercise-science dosing + the user's own computed numbers.
+    exercisePrescription: {
+      rules: PRESCRIPTION_RULES,
+      weeklyTargets: WEEKLY_TARGETS,
+      userNumbers,
     },
     workouts: {
       // Read alongside recent[].exercises[].sets[].rpe / .note (both optional —

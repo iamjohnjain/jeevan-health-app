@@ -5,6 +5,7 @@ import type {
 } from './index'
 import { getRecentWorkouts } from './workoutStore'
 import { localDateStr, addLocalDays } from '../data/config'
+import { heartRateKcal, walkRunKcal, metsToKcalPerMin } from '../lib/exerciseScience'
 export type { TrainingProfile, WorkoutPlan, WorkoutPlanDay, ExerciseLibraryEntry, CardioEntry }
 
 // ─── Calorie estimation ───────────────────────────────────────────────────────
@@ -52,6 +53,7 @@ export function estimateWorkoutCalories(
     importedCalories?: number
     manualCalories?: number
     ageYears?: number
+    sex?: string
   } = {}
 ): CalorieEstimate {
   if (opts.manualCalories) {
@@ -61,19 +63,21 @@ export function estimateWorkoutCalories(
     return { calories: Math.round(opts.importedCalories), confidence: 'high', method: 'imported', source: 'Apple Health', label: 'IMPORTED' }
   }
   if (opts.avgHeartRate && opts.avgHeartRate > 50) {
-    // Keytel formula for males — use provided age or 30 as a generic athletic adult default
-    const age = opts.ageYears ?? 30
-    const kcal = ((-55.0969 + 0.6309 * opts.avgHeartRate + 0.1988 * bodyWeightKg + 0.2017 * age) / 4.184) * durationMin
+    // Keytel, sex-specific — age defaults to 30 when unknown
+    const kcal = heartRateKcal(opts.avgHeartRate, durationMin, bodyWeightKg, opts.ageYears ?? 30, opts.sex)
     return { calories: Math.round(Math.max(kcal, 0)), confidence: 'high', method: 'heart-rate', source: 'Apple Watch', label: 'IMPORTED' }
   }
   if (opts.distanceKm && (type === 'running' || type === 'cycling' || type === 'walking')) {
-    const factor = type === 'running' ? 1.04 : type === 'cycling' ? 0.5 : 0.7
-    const kcal = opts.distanceKm * bodyWeightKg * factor
+    // Walking/running: oxygen-cost equations from pace; cycling keeps the
+    // simple per-km factor (no reliable speed-only equation for bikes).
+    const kcal = type === 'cycling'
+      ? opts.distanceKm * bodyWeightKg * 0.5
+      : walkRunKcal(opts.distanceKm, durationMin, bodyWeightKg)
     return { calories: Math.round(kcal), confidence: 'high', method: 'distance', source: 'GPS / Manual', label: 'ESTIMATED' }
   }
   // MET fallback
   const met = type === 'lifting' && opts.rpe ? liftingMET(opts.rpe) : (MET_BY_TYPE[type] ?? 4.0)
-  const kcal = met * bodyWeightKg * (durationMin / 60)
+  const kcal = metsToKcalPerMin(met, bodyWeightKg) * durationMin
   const confidence: 'medium' | 'low' = type === 'lifting' ? 'low' : 'medium'
   return { calories: Math.round(Math.max(kcal, 0)), confidence, method: 'met', source: 'MET Estimate', label: 'ESTIMATED' }
 }

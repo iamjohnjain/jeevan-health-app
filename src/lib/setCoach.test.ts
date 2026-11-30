@@ -25,8 +25,11 @@ describe('coachNextSet — planning from last session', () => {
   it('quotes the user note in the hint', () => {
     expect(coachNextSet(last(100, 10, 8, 'grip slipping'), [], 'dumbbell')!.message).toContain('grip slipping')
   })
-  it('uses +5 for dumbbells', () => {
-    expect(coachNextSet(last(50, 6, 7), [], 'dumbbell')!.weightLbs).toBe(55)
+  it('uses a realistic dumbbell step (2.5 lb on a 50 lb dumbbell, not +10%)', () => {
+    expect(coachNextSet(last(50, 6, 7), [], 'dumbbell')!.weightLbs).toBe(52.5)
+  })
+  it('keeps light barbell jumps to ~5%', () => {
+    expect(coachNextSet(last(95, 8, 7), [], 'barbell')!.weightLbs).toBe(100)
   })
 })
 
