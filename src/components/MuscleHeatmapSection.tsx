@@ -94,17 +94,17 @@ export default function MuscleHeatmapSection() {
             ))}
           </div>
           {rangePreset === 'custom' && (
-            <div className="cmp-date-row">
-              <div className="cmp-date-group">
-                <label className="cmp-date-label">From</label>
-                <input type="date" className="cmp-date-input" value={rangeStart} max={rangeEnd}
+            <div className="mh-date-row">
+              <label className="mh-date-group">
+                <span className="mh-date-label">From</span>
+                <input type="date" className="mh-date-input" value={rangeStart} max={rangeEnd}
                   onChange={e => setRangeStart(e.target.value)} />
-              </div>
-              <div className="cmp-date-group">
-                <label className="cmp-date-label">To</label>
-                <input type="date" className="cmp-date-input" value={rangeEnd} min={rangeStart} max={today}
+              </label>
+              <label className="mh-date-group">
+                <span className="mh-date-label">To</span>
+                <input type="date" className="mh-date-input" value={rangeEnd} min={rangeStart} max={today}
                   onChange={e => setRangeEnd(e.target.value)} />
-              </div>
+              </label>
             </div>
           )}
         </>

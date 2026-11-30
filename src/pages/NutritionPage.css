@@ -171,15 +171,30 @@
    .meal-empty--current / .add-modal — matches the gradient fill now used
    by the logged dots in the same bar. */
 .week-streak-icon-wrap {
-  width: 28px; height: 28px;
+  /* Same double ring as the selected day's dot: an inner gradient ring on a
+     26px disc plus an outer gradient ring 4px out. Both are drawn as
+     pseudo-elements behind the icon (::after paints over ::before), so the
+     outer ring's fill can't cover the inner one. */
+  position: relative; z-index: 0;
+  width: 26px; height: 26px; margin: 4px;
   border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   color: var(--text-primary);
+}
+.week-streak-icon-wrap::before,
+.week-streak-icon-wrap::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
   border: 1.5px solid transparent;
-  background-image: linear-gradient(var(--bg-card), var(--bg-card)), var(--gradient-brand-wide);
+  background-image: linear-gradient(var(--bg-secondary), var(--bg-secondary)), var(--gradient-brand-wide);
   background-origin: border-box;
   background-clip: padding-box, border-box;
+  pointer-events: none;
 }
+.week-streak-icon-wrap::before { inset: -4px; }
+.week-streak-icon-wrap::after  { inset: 0; }
 
 .week-streak-icon { color: var(--text-primary); }
 

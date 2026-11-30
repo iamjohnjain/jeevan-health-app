@@ -48,20 +48,25 @@
    even rows regardless of label width, instead of wrapping unevenly and
    leaving the last row's leftover button stranded by itself. */
 .bh3d-quickselect {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
+  /* Content-sized chips that wrap, instead of five equal columns — a long
+     name like "Hamstrings" no longer gets crammed into the same width as
+     "Core". */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
 
 .bh3d-quickselect-btn {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
   color: var(--text-secondary);
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 8px 2px;
+  border-radius: 999px;
+  padding: 8px 14px;
+  white-space: nowrap;
   text-align: center;
   display: flex;
   align-items: center;

@@ -134,3 +134,29 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 .mh-detail-row:last-child { border-bottom: none; }
+
+/* Custom range: From and To side by side, each filling half the card. The
+   min-width: 0 + width: 100% pair is what stops iOS's date input from
+   using its own intrinsic width and spilling past the card's edge. */
+.mh-date-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
+.mh-date-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mh-date-label {
+  margin: 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.6px;
+  text-transform: uppercase; color: var(--text-secondary);
+}
+.mh-date-input {
+  -webkit-appearance: none; appearance: none;
+  display: block; width: 100%; min-width: 0; box-sizing: border-box;
+  height: 48px; padding: 0 10px;
+  border-radius: 14px; border: 1px solid var(--border);
+  background: var(--bg-elevated); color: var(--text-primary);
+  font: inherit; font-size: 15px; font-weight: 600; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.mh-date-input::-webkit-date-and-time-value { text-align: center; }
+.mh-date-input:focus { outline: none; border-color: rgba(166, 107, 245, 0.6); }
