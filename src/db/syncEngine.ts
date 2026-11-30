@@ -51,6 +51,18 @@ function isSyncable(store: string, r: Record<string, unknown> | undefined | null
   return !(store === 'settings' && r && DEVICE_LOCAL_SETTINGS.has(String(r.key)))
 }
 
+/** How filled-in a profile is (name, photo/avatar, body stats, goals).
+    Used so a blank profile saved later on another device — e.g. one that
+    skipped setup — never replaces a real one just because it's newer. */
+function profileRichness(r: unknown): number {
+  if (!r || typeof r !== 'object') return 0
+  const p = r as Record<string, unknown>
+  const has = (k: string) => p[k] != null && p[k] !== ''
+  return (has('name') && p.name !== 'User' ? 3 : 0) + (has('photoDataUrl') ? 3 : 0) + (has('avatarId') ? 1 : 0)
+    + ['heightCm', 'dob', 'sex', 'startWeightKg', 'goalWeightKg', 'startBodyFatPct', 'goalBodyFatPct', 'goalNotes', 'activityLevel']
+      .filter(has).length
+}
+
 /** True when the cloud table hasn't been created yet (migration not run). */
 function isMissingTable(e: unknown): boolean {
   const o = (e ?? {}) as { code?: string; message?: string }
@@ -320,13 +332,14 @@ class SyncEngine {
         const local = (await db.getAll(store as Parameters<typeof db.getAll>[0]) as Record<string, unknown>[])
           .filter(r => isSyncable(store, r))
         if (local.length === 0) continue
-        const cloud = await fetchAllRows(table, userId, SINGLETON_STORES.has(store) ? 'updated_at' : 'id, updated_at')
+        const cloud = await fetchAllRows(table, userId, SINGLETON_STORES.has(store) ? 'updated_at, data' : 'id, updated_at')
 
         let toUpload: Record<string, unknown>[]
         if (SINGLETON_STORES.has(store)) {
           const cloudTs = cloud[0]?.updated_at
           toUpload = local.filter(r => {
             if (!cloudTs) return true
+            if (store === 'profile' && profileRichness(r) > profileRichness(cloud[0]?.data)) return true
             const ts = localTimestamp(r)
             return ts != null && new Date(ts) > new Date(cloudTs)
           })
@@ -499,6 +512,8 @@ class SyncEngine {
             ? await db.get(store as Parameters<typeof db.get>[0], String(localKey)).catch(() => null)
             : null
 
+          if (existingLocal && store === 'profile'
+            && profileRichness(existingLocal) > profileRichness(localRecord)) continue
           if (existingLocal) {
             const localTs = (existingLocal as Record<string, unknown>).updatedAt as string | undefined
             const cloudTs = row.updated_at as string
