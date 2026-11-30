@@ -79,7 +79,7 @@ export default function MuscleHeatmapSection() {
           <span className="week-cal-range">{formatWeekLabel(weekDates)}</span>
           <button className="week-cal-nav" onClick={() => setWeekInfo(w => addWeeks(w.week, w.year, 1))}><ChevronRight size={16} /></button>
           {!isCurrentWeek && (
-            <button className="week-cal-today" onClick={() => setWeekInfo(getISOWeek(new Date()))}>This week</button>
+            <button className="week-cal-today" onClick={() => setWeekInfo(getISOWeek(new Date()))}>This Week</button>
           )}
         </div>
       )}
