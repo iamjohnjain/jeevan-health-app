@@ -21,6 +21,16 @@ export default function Layout() {
 
   // .page-content is one scroll box shared by every route, so without this a
   // new page opens at whatever scroll offset the previous one was left at.
+  // Bumped when the active database switches (sign-in) or a full cloud
+  // download lands, so the open page re-reads instead of showing what it
+  // loaded from the previous, often empty, database.
+  const [dataVersion, setDataVersion] = useState(0)
+  useEffect(() => {
+    const bump = () => setDataVersion(v => v + 1)
+    window.addEventListener('jeevan-data-reloaded', bump)
+    return () => window.removeEventListener('jeevan-data-reloaded', bump)
+  }, [])
+
   // Remember when Apple Health last synced (native syncs don't write
   // sync_history), for the Apple Health page and Settings status.
   useEffect(() => {
@@ -81,7 +91,7 @@ export default function Layout() {
             navigation gets the same fade-in regardless of whether the
             destination page defines its own entrance animation — opacity
             only, see the note below on why transform can't be used here. */}
-        <div key={location.pathname} className="page-transition">
+        <div key={`${location.pathname}#${dataVersion}`} className="page-transition">
           <Outlet />
         </div>
       </main>

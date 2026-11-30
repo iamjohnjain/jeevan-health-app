@@ -787,6 +787,8 @@ export async function setActiveDbIdentity(identity: string | null): Promise<void
   })()
 
   await _dbPromise
+  // Screens that already read from the previous database must reload.
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('jeevan-data-reloaded'))
 }
 
 export async function getDB(): Promise<IDBPDatabase<JeevanDB>> {

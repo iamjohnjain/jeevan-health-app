@@ -155,6 +155,17 @@ export function useDashboardData(targetDate?: string): DashboardData {
   // Fired by saveLog() — covers inline saves (e.g. the dashboard's quick
   // weight modal) that don't navigate away and back, so there'd otherwise
   // be no natural refetch.
+  // Records that just arrived from the cloud (another device's changes).
+  useEffect(() => {
+    function onCloudData() { setTick(t => t + 1) }
+    window.addEventListener('jeevan-data-changed', onCloudData)
+    window.addEventListener('jeevan-data-reloaded', onCloudData)
+    return () => {
+      window.removeEventListener('jeevan-data-changed', onCloudData)
+      window.removeEventListener('jeevan-data-reloaded', onCloudData)
+    }
+  }, [])
+
   useEffect(() => {
     function onLogUpdated() { setTick(t => t + 1) }
     window.addEventListener('daily-log-updated', onLogUpdated)

@@ -259,6 +259,7 @@ class SyncEngine {
       ? { type: 'error', message: `${errors.length} store(s) failed` }
       : { type: 'synced', at: Date.now() })
 
+    if (downloaded > 0) window.dispatchEvent(new CustomEvent('jeevan-data-reloaded'))
     return { downloaded, errors }
   }
 
@@ -480,6 +481,7 @@ class SyncEngine {
     const lastSyncAt = pulledVersion >= FULL_PULL_VERSION
       ? await getSetting<string | null>('lastSyncAt', null)
       : null
+    let pulled = 0
 
     for (const [store, table] of Object.entries(STORE_TABLE_MAP)) {
       try {
@@ -505,12 +507,19 @@ class SyncEngine {
 
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           await db.put(store as Parameters<typeof db.get>[0], localRecord as any)
+          pulled++
         }
       } catch {
         // Non-fatal — continue with other stores
       }
     }
     if (pulledVersion < FULL_PULL_VERSION) await setSetting('sync.fullPullVersion', FULL_PULL_VERSION)
+    // Let open screens re-read what just arrived from another device. A
+    // full re-pull reloads the page; a small incremental pull refreshes
+    // in place so a form being filled in isn't reset.
+    if (pulled > 0) {
+      window.dispatchEvent(new CustomEvent(pulledVersion < FULL_PULL_VERSION ? 'jeevan-data-reloaded' : 'jeevan-data-changed'))
+    }
   }
 
   private _toCloudRow(store: string, record: unknown, userId: string): Record<string, unknown> {
