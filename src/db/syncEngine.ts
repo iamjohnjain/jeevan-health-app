@@ -31,10 +31,75 @@ const STORE_TABLE_MAP: Record<string, string> = {
   exercise_library:   'exercise_library',
   workout_templates:  'workout_templates',
   sync_history:       'sync_history_cloud',
+  // Added by migration 002 — skipped quietly until those tables exist.
+  weekly_reviews:     'weekly_reviews',
+  monthly_reviews:    'monthly_reviews',
+  progress_photos:    'progress_photos',
+  achievements:       'achievements',
+  coach_chat:         'coach_chat',
+  coach_memory:       'coach_memory',
+}
+
+/** Settings that describe THIS device's sync/auth state, not the user's
+    data. Never sent to or taken from the cloud — another device's
+    `lastSyncAt` would make a new device skip everything older. */
+const DEVICE_LOCAL_SETTINGS = new Set([
+  'lastSyncAt', 'syncedUserId', 'sync.fullPullVersion', 'auth.mode', 'auth.choiceMade',
+  'apple-health.lastSyncedAt', 'mockMode', 'import.conflict_log',
+])
+function isSyncable(store: string, r: Record<string, unknown> | undefined | null): boolean {
+  return !(store === 'settings' && r && DEVICE_LOCAL_SETTINGS.has(String(r.key)))
+}
+
+/** True when the cloud table hasn't been created yet (migration not run). */
+function isMissingTable(e: unknown): boolean {
+  const o = (e ?? {}) as { code?: string; message?: string }
+  return o.code === 'PGRST205' || o.code === '42P01'
+    || /could not find the table|does not exist/i.test(o.message ?? '')
 }
 
 // Stores that use (user_id) as the only PK (single row per user)
 const SINGLETON_STORES = new Set(['profile', 'training_profile'])
+const colsFor = (store: string) => SINGLETON_STORES.has(store) ? 'updated_at, data' : 'id, updated_at, data'
+
+// Supabase/PostgREST caps a plain select at 1,000 rows, so anything larger
+// (health metrics especially) must be read in pages or a new device only
+// ever receives the first 1,000 records.
+const PAGE = 1000
+const UPSERT_CHUNK = 500
+// How often the background loop re-checks local data against the cloud.
+const RECONCILE_EVERY_MS = 5 * 60_000
+
+type CloudRow = { id?: string; updated_at: string; data?: unknown }
+
+async function fetchAllRows(table: string, userId: string, columns: string, newerThan?: string | null): Promise<CloudRow[]> {
+  if (!supabase) return []
+  const out: CloudRow[] = []
+  for (let from = 0; ; from += PAGE) {
+    let q = supabase.from(table).select(columns).eq('user_id', userId)
+    if (newerThan) q = q.gt('updated_at', newerThan)
+    const { data, error } = await q.order('updated_at', { ascending: true }).range(from, from + PAGE - 1)
+    if (error) throw error
+    const rows = (data ?? []) as unknown as CloudRow[]
+    out.push(...rows)
+    if (rows.length < PAGE) break
+  }
+  return out
+}
+
+async function upsertChunked(table: string, rows: Record<string, unknown>[]): Promise<void> {
+  if (!supabase) return
+  for (let i = 0; i < rows.length; i += UPSERT_CHUNK) {
+    const { error } = await supabase.from(table).upsert(rows.slice(i, i + UPSERT_CHUNK))
+    if (error) throw error
+  }
+}
+
+/** Best timestamp a local record carries for "when did this last change". */
+function localTimestamp(r: Record<string, unknown>): string | null {
+  return (r.updatedAt as string | undefined) ?? (r.importedAt as string | undefined)
+    ?? (r.syncedAt as string | undefined) ?? (r.createdAt as string | undefined) ?? null
+}
 
 // ─── Sync Engine ──────────────────────────────────────────────────────────────
 
@@ -45,6 +110,8 @@ class SyncEngine {
   private _listeners: Set<StatusListener> = new Set()
   private _userId: string | null = null
   private _timer: ReturnType<typeof setInterval> | null = null
+  private _lastReconcile = 0
+  private _reconcileRequested = true // run once per sign-in / app launch
   private _debounce: ReturnType<typeof setTimeout> | null = null
   private _draining = false
 
@@ -125,17 +192,18 @@ class SyncEngine {
     for (const [store, table] of Object.entries(STORE_TABLE_MAP)) {
       try {
         const db = await getDB()
-        const records = await db.getAll(store as Parameters<typeof db.getAll>[0])
+        const records = (await db.getAll(store as Parameters<typeof db.getAll>[0]))
+          .filter(r => isSyncable(store, r as Record<string, unknown>))
         if (records.length === 0) continue
 
         this._setStatus({ type: 'syncing', detail: `Uploading ${store}…` })
 
         const rows = records.map(r => this._toCloudRow(store, r, userId))
-        const { error } = await supabase.from(table).upsert(rows)
-        if (error) {
-          errors.push(`${store}: ${error.message}`)
-        } else {
+        try {
+          await upsertChunked(table, rows)
           uploaded += records.length
+        } catch (e) {
+          if (!isMissingTable(e)) errors.push(`${store}: ${this._describeError(e)}`)
         }
       } catch (e) {
         errors.push(`${store}: ${e}`)
@@ -162,21 +230,21 @@ class SyncEngine {
       try {
         this._setStatus({ type: 'syncing', detail: `Downloading ${store}…` })
 
-        const { data, error } = await supabase
-          .from(table)
-          .select('*')
-          .eq('user_id', userId)
-
-        if (error) {
-          errors.push(`${store}: ${error.message}`)
+        let data: CloudRow[]
+        try {
+          data = await fetchAllRows(table, userId, colsFor(store))
+        } catch (e) {
+          if (!isMissingTable(e)) errors.push(`${store}: ${this._describeError(e)}`)
           continue
         }
-        if (!data || data.length === 0) continue
+        if (data.length === 0) continue
 
         const db = await getDB()
-        await db.clear(store as Parameters<typeof db.getAll>[0])
+        // Settings also hold this device's own sync/auth state — keep it.
+        if (store !== 'settings') await db.clear(store as Parameters<typeof db.getAll>[0])
         for (const row of data) {
           const local = row.data as Record<string, unknown>
+          if (!isSyncable(store, local)) continue
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           await db.put(store as Parameters<typeof db.getAll>[0], local as any)
           downloaded++
@@ -204,12 +272,8 @@ class SyncEngine {
 
     for (const [store, table] of Object.entries(STORE_TABLE_MAP)) {
       try {
-        const { data, error } = await supabase
-          .from(table)
-          .select('*')
-          .eq('user_id', userId)
-
-        if (error || !data || data.length === 0) continue
+        const data = await fetchAllRows(table, userId, colsFor(store))
+        if (data.length === 0) continue
 
         const db = await getDB()
         const localKeys = new Set(
@@ -218,6 +282,7 @@ class SyncEngine {
 
         for (const row of data) {
           const local = row.data as Record<string, unknown>
+          if (!isSyncable(store, local)) continue
           const key = String(local.id ?? local.date ?? local.key ?? '')
           if (!localKeys.has(key)) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -226,7 +291,7 @@ class SyncEngine {
           }
         }
       } catch (e) {
-        errors.push(`${store}: ${e}`)
+        if (!isMissingTable(e)) errors.push(`${store}: ${this._describeError(e)}`)
       }
     }
 
@@ -235,6 +300,56 @@ class SyncEngine {
 
     this._setStatus({ type: 'synced', at: Date.now() })
     return { merged, errors }
+  }
+
+  /** Upload every local record the cloud is missing, or has an older copy
+      of. Catches everything the incremental queue never sees: data written
+      before sign-in or before a store was wired into the queue, and Apple
+      Health records the native layer writes straight into IndexedDB. This
+      is what lets a fresh device (or the simulator) receive ALL of an
+      account's data on sign-in, not just what happened to be queued. */
+  async reconcileUpload(userId: string): Promise<{ uploaded: number; errors: string[] }> {
+    if (!supabase) return { uploaded: 0, errors: ['Supabase not configured'] }
+    let uploaded = 0
+    const errors: string[] = []
+    const db = await getDB()
+
+    for (const [store, table] of Object.entries(STORE_TABLE_MAP)) {
+      try {
+        const local = (await db.getAll(store as Parameters<typeof db.getAll>[0]) as Record<string, unknown>[])
+          .filter(r => isSyncable(store, r))
+        if (local.length === 0) continue
+        const cloud = await fetchAllRows(table, userId, SINGLETON_STORES.has(store) ? 'updated_at' : 'id, updated_at')
+
+        let toUpload: Record<string, unknown>[]
+        if (SINGLETON_STORES.has(store)) {
+          const cloudTs = cloud[0]?.updated_at
+          toUpload = local.filter(r => {
+            if (!cloudTs) return true
+            const ts = localTimestamp(r)
+            return ts != null && new Date(ts) > new Date(cloudTs)
+          })
+        } else {
+          const cloudTs = new Map(cloud.map(c => [String(c.id), c.updated_at]))
+          toUpload = local.filter(r => {
+            const id = String(r.id ?? r.date ?? r.key ?? '')
+            const remote = cloudTs.get(id)
+            if (!remote) return true // the cloud has never seen it
+            const ts = localTimestamp(r)
+            return ts != null && new Date(ts) > new Date(remote) // edited since last upload
+          })
+        }
+        if (toUpload.length === 0) continue
+
+        this._setStatus({ type: 'syncing', detail: `Backing up ${store}…` })
+        await upsertChunked(table, toUpload.map(r => this._toCloudRow(store, r, userId)))
+        uploaded += toUpload.length
+      } catch (e) {
+        if (!isMissingTable(e)) errors.push(`${store}: ${this._describeError(e)}`)
+      }
+    }
+    this._lastReconcile = Date.now()
+    return { uploaded, errors }
   }
 
   // ── Internal ─────────────────────────────────────────────────────────────────
@@ -248,6 +363,8 @@ class SyncEngine {
   }
 
   private _start(): void {
+    this._reconcileRequested = true
+    window.addEventListener('native-health-sync-complete', this._nativeSyncHandler)
     this._onlineHandler()
     window.addEventListener('online', this._onlineHandler)
     window.addEventListener('offline', this._offlineHandler)
@@ -261,6 +378,12 @@ class SyncEngine {
     if (this._timer) clearInterval(this._timer)
     window.removeEventListener('online', this._onlineHandler)
     window.removeEventListener('offline', this._offlineHandler)
+    window.removeEventListener('native-health-sync-complete', this._nativeSyncHandler)
+  }
+
+  private _nativeSyncHandler = (): void => {
+    this._reconcileRequested = true
+    this._scheduleSoon()
   }
 
   private _onlineHandler = (): void => {
@@ -282,6 +405,13 @@ class SyncEngine {
 
       // 2. Pull cloud changes newer than last sync
       await this._pullChanges(this._userId)
+
+      // 3. Back up anything the cloud is missing — on launch/sign-in, after
+      //    a native Apple Health sync, and every few minutes after that.
+      if (this._reconcileRequested || Date.now() - this._lastReconcile > RECONCILE_EVERY_MS) {
+        this._reconcileRequested = false
+        await this.reconcileUpload(this._userId)
+      }
 
       await setSetting('lastSyncAt', new Date().toISOString())
 
@@ -342,25 +472,24 @@ class SyncEngine {
 
   private async _pullChanges(userId: string): Promise<void> {
     if (!supabase) return
-    const lastSyncAt = await getSetting<string | null>('lastSyncAt', null)
+    // Bumped when pulls were missing data (pre-paging, a store's first
+    // cloud table): forces one full re-pull per device so anything an
+    // older version skipped still arrives. Merge rules below still apply.
+    const FULL_PULL_VERSION = 2
+    const pulledVersion = await getSetting<number>('sync.fullPullVersion', 0)
+    const lastSyncAt = pulledVersion >= FULL_PULL_VERSION
+      ? await getSetting<string | null>('lastSyncAt', null)
+      : null
 
     for (const [store, table] of Object.entries(STORE_TABLE_MAP)) {
       try {
-        let query = supabase
-          .from(table)
-          .select('id, updated_at, data')
-          .eq('user_id', userId)
-
-        if (lastSyncAt) {
-          query = query.gt('updated_at', lastSyncAt)
-        }
-
-        const { data, error } = await query
-        if (error || !data || data.length === 0) continue
+        const data = await fetchAllRows(table, userId, colsFor(store), lastSyncAt)
+        if (data.length === 0) continue
 
         const db = await getDB()
         for (const row of data) {
           const localRecord = row.data as Record<string, unknown>
+          if (!isSyncable(store, localRecord)) continue
           const localKey = localRecord.id ?? localRecord.date ?? localRecord.key
 
           // Conflict resolution: cloud wins only if cloud updated_at is newer
@@ -381,6 +510,7 @@ class SyncEngine {
         // Non-fatal — continue with other stores
       }
     }
+    if (pulledVersion < FULL_PULL_VERSION) await setSetting('sync.fullPullVersion', FULL_PULL_VERSION)
   }
 
   private _toCloudRow(store: string, record: unknown, userId: string): Record<string, unknown> {
