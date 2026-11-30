@@ -289,7 +289,7 @@ function shortDate(d: string) {
 export default function Profile() {
   const navigate = useNavigate()
   const { mode, signOut } = useAuth()
-  const { today } = useDashboardData()
+  const { today, latestWeight, latestBodyFat } = useDashboardData()
   const units = useUnits()
   const isMetric = units.system === 'metric'
   const wUnit = isMetric ? 'kg' : 'lbs'
@@ -323,8 +323,12 @@ export default function Profile() {
   const goalBF  = profileData?.goalBodyFatPct ?? null
   const goals   = (profileData?.goalNotes ?? '').split(',').map(g => g.trim()).filter(Boolean)
 
-  const currentW  = today.weight ? toW(today.weight) : undefined
-  const currentBF = today.bodyFatPct != null ? +today.bodyFatPct.toFixed(1) : undefined
+  // Today's reading if there is one, otherwise the most recent weigh-in —
+  // most days have no new weight, and Progress shouldn't go blank then.
+  const weightKg  = today.weight ?? latestWeight?.valueKg
+  const bodyFat   = today.bodyFatPct ?? latestBodyFat?.valuePct
+  const currentW  = weightKg ? toW(weightKg) : undefined
+  const currentBF = bodyFat != null ? +bodyFat.toFixed(1) : undefined
 
   const weightChange = currentW != null && startW != null ? +(currentW - startW).toFixed(1) : null
   const losing = startW != null && goalW != null ? goalW < startW : true
