@@ -1,6 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase'
 import type { CoachChatMessage } from '../db'
-import { COACH_TOOLS } from './coachTools'
+import { COACH_TOOLS, buildCoachBriefing } from './coachTools'
 import { withTimeout } from '../context/AuthContext'
 
 // supabase-js's functions.invoke() has no built-in timeout — on a slow/
@@ -72,10 +72,15 @@ export async function sendToCoach(messages: CoachChatMessage[]): Promise<CoachRe
 
   async function invokeOnce(): Promise<InvokeResult | null> {
     try {
-      const clientTime = new Date().toLocaleString('en-US', {
+      const localTime = new Date().toLocaleString('en-US', {
         weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
         hour: 'numeric', minute: '2-digit',
       })
+      // The server appends this field to the coach's instructions, so the
+      // exercise-science rules + the user's own numbers ride along with
+      // the time on every message.
+      const briefing = await buildCoachBriefing()
+      const clientTime = briefing ? `${localTime}\n\n${briefing}` : localTime
       const { data, error } = await withTimeout(
         () => supabase!.functions.invoke<InvokeResult>(
           'chat-coach', { body: { messages: wire, tools: COACH_TOOLS, clientTime } }

@@ -375,6 +375,69 @@ function formatDateWithWeekday(dateStr: string): string {
     of one) at once rather than piecing it together call by call. Every
     field is independently nullable/empty; a brand-new account with nothing
     logged yet gets back a mostly-empty object, never a thrown error. */
+/** The user's own exercise numbers (age, resting/max HR, zones, e1RMs). */
+async function computeUserNumbers() {
+  const today = localDateStr()
+  const [profile, snapshots, last60] = await Promise.all([
+    getProfile(),
+    getLatestSnapshots(30),
+    getWorkoutsByDateRange(addLocalDays(today, -59), today),
+  ])
+  const age = ageFromDob(profile?.dob)
+  const restingHr = snapshots.map(sn => sn.restingHeartRate).find(v => v != null && v > 0)
+  const bestE1rm = new Map<string, { e1rm: number; weightLbs: number; reps: number; rpe?: number; date: string }>()
+  for (const w of last60) {
+    for (const e of w.exercises ?? []) {
+      if (e.isBreak) continue
+      for (const st of e.sets) {
+        if (st.isWarmup || st.reps <= 0 || st.weightLbs <= 0 || st.reps > 15) continue
+        const est = estimate1RM(st.weightLbs, st.reps)
+        const cur = bestE1rm.get(e.name)
+        if (!cur || est > cur.e1rm) bestE1rm.set(e.name, { e1rm: Math.round(est), weightLbs: st.weightLbs, reps: st.reps, rpe: st.rpe, date: w.date })
+      }
+    }
+  }
+  return {
+    ageYears: age ?? null,
+    restingHeartRate: restingHr ?? null,
+    estimatedMaxHeartRate: age != null ? hrMax(age) : null,
+    aerobicZonesBpm: age != null ? intensityZones(age, restingHr) : null,
+    estimated1RMs: [...bestE1rm.entries()]
+      .sort((a, b) => b[1].e1rm - a[1].e1rm)
+      .slice(0, 12)
+      .map(([name, v]) => ({ exercise: name, e1rmLbs: v.e1rm, from: `${v.weightLbs} × ${v.reps}${v.rpe != null ? ` @RPE ${v.rpe}` : ''}`, date: v.date })),
+  }
+}
+
+let briefingCache: { at: number; text: string } | null = null
+
+/** Compact rules + the user's own numbers, appended to the coach's
+    instructions on EVERY message (not just when it decides to look up
+    data), so generic textbook answers like "220 − age" don't happen.
+    Kept short for the model provider's tokens-per-minute budget; cached
+    for a minute so rapid messages don't recompute it. */
+export async function buildCoachBriefing(): Promise<string> {
+  if (briefingCache && Date.now() - briefingCache.at < 60_000) return briefingCache.text
+  try {
+    const n = await computeUserNumbers()
+    const z = n.aerobicZonesBpm
+    const lines = [
+      'EXERCISE_SCIENCE (source of truth for every workout, template and coaching answer — use these, not generic formulas like 220−age):',
+      ...PRESCRIPTION_RULES.map(r => `- ${r}`),
+      'USER_NUMBERS:',
+      `- Age ${n.ageYears ?? 'unknown'}; resting HR ${n.restingHeartRate ?? 'unknown'} bpm; est. max HR ${n.estimatedMaxHeartRate ?? 'unknown'} bpm (208 − 0.7×age).`,
+      z ? `- Aerobic zones (${z.basis === 'HRR' ? 'heart-rate reserve' : '% of max HR'}): moderate ${z.moderate.min}–${z.moderate.max} bpm, vigorous ${z.vigorous.min}–${z.vigorous.max} bpm.` : '- Aerobic zones: need date of birth in profile.',
+      n.estimated1RMs.length
+        ? `- Est. 1RMs (lbs, last 60 days): ${n.estimated1RMs.slice(0, 8).map(e => `${e.exercise} ${e.e1rmLbs} (${e.from})`).join('; ')}.`
+        : '- No recent lifts logged yet.',
+    ]
+    briefingCache = { at: Date.now(), text: lines.join('\n') }
+    return briefingCache.text
+  } catch {
+    return ''
+  }
+}
+
 async function execGetHealthContext() {
   const today = localDateStr()
   const weekAgo = addLocalDays(today, -6)
@@ -388,34 +451,7 @@ async function execGetHealthContext() {
     getWorkoutsByDateRange(weekAgo, today),
     computeMuscleLoad(weekAgo, today),
   ])
-  const last60 = await getWorkoutsByDateRange(addLocalDays(today, -59), today)
-
-  // The user's own numbers from the exercise-science formulas, so targets
-  // the coach gives (zones, loads) are personal, not generic.
-  const age = ageFromDob(profile?.dob)
-  const restingHr = snapshots.map(sn => sn.restingHeartRate).find(v => v != null && v > 0)
-  const bestE1rm = new Map<string, { e1rm: number; weightLbs: number; reps: number; date: string }>()
-  for (const w of last60) {
-    for (const e of w.exercises ?? []) {
-      if (e.isBreak) continue
-      for (const st of e.sets) {
-        if (st.isWarmup || st.reps <= 0 || st.weightLbs <= 0 || st.reps > 15) continue
-        const est = estimate1RM(st.weightLbs, st.reps)
-        const cur = bestE1rm.get(e.name)
-        if (!cur || est > cur.e1rm) bestE1rm.set(e.name, { e1rm: Math.round(est), weightLbs: st.weightLbs, reps: st.reps, date: w.date })
-      }
-    }
-  }
-  const userNumbers = {
-    ageYears: age ?? null,
-    restingHeartRate: restingHr ?? null,
-    estimatedMaxHeartRate: age != null ? hrMax(age) : null,
-    aerobicZonesBpm: age != null ? intensityZones(age, restingHr) : null,
-    estimated1RMs: [...bestE1rm.entries()]
-      .sort((a, b) => b[1].e1rm - a[1].e1rm)
-      .slice(0, 12)
-      .map(([name, v]) => ({ exercise: name, e1rmLbs: v.e1rm, from: `${v.weightLbs} × ${v.reps}`, date: v.date })),
-  }
+  const userNumbers = await computeUserNumbers()
 
   // Which visual muscle regions got trained in the last 7 days — lets the
   // model reason about split/recovery ("hit chest yesterday, legs are
