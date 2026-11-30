@@ -1,5 +1,9 @@
 *, *::before, *::after {
   box-sizing: border-box;
+  /* Gradients start at the outer edge, under any (transparent) border —
+     otherwise a 1px border shows a mismatched sliver of the gradient
+     repeating at the left/right ends of gradient buttons. */
+  background-origin: border-box;
   margin: 0;
   padding: 0;
 }

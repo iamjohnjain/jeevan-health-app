@@ -224,6 +224,10 @@
 
 .ww-action-btn--primary {
   background: var(--gradient-brand);
+  /* Paint the gradient under the 1px border too — with the default
+     padding-box origin it restarted inside the border and left a
+     mismatched sliver at the left/right edges. */
+  background-origin: border-box;
   color: #fff;
   border-color: transparent;
 }
