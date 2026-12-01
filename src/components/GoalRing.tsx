@@ -468,14 +468,14 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                     inner (steps) = cool half — together they read as the
                     full app gradient. */}
                 <linearGradient id="gr-ring-warm" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#FF7A2E" />
-                  <stop offset="55%" stopColor="#FF3D6E" />
-                  <stop offset="100%" stopColor="#FF2BB0" />
+                  <stop offset="0%" stopColor="#FB8A4C" />
+                  <stop offset="55%" stopColor="#E97AA6" />
+                  <stop offset="100%" stopColor="#C774E8" />
                 </linearGradient>
                 <linearGradient id="gr-ring-cool" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#B44DFF" />
-                  <stop offset="55%" stopColor="#6C5CFF" />
-                  <stop offset="100%" stopColor="#2E8BFF" />
+                  <stop offset="0%" stopColor="#A66BF5" />
+                  <stop offset="55%" stopColor="#7F74FB" />
+                  <stop offset="100%" stopColor="#5B7FFF" />
                 </linearGradient>
               </defs>
               {/* Track */}

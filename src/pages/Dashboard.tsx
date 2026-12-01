@@ -486,6 +486,11 @@ export default function Dashboard() {
         </>
       )}
 
+      {/* ── Past day: that day's goal ring (weight + steps as logged then) ── */}
+      {!isToday && !isEmpty && !loading && (
+        <GoalRing snapshot={today} dataSource={dataSource} mockMode={mockMode} />
+      )}
+
       {/* ── Past-day empty state ── */}
       {!isToday && isEmpty && !loading && (
         <div className="dash-empty-card">
