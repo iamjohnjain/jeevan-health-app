@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence } from 'motion/react'
-import { X, CheckCircle2, RefreshCw, Scale, Footprints } from 'lucide-react'
+import { X, CheckCircle2, RefreshCw, Scale, Footprints, ChevronLeft, Minus, Plus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { kgToLbs, localDateStr } from '../data/config'
 import { useUnits } from '../hooks/useUnits'
@@ -17,6 +17,7 @@ import { useBlockPullToRefresh } from '../hooks/useBlockPullToRefresh'
 import QuickWeightModal from './QuickWeightModal'
 import WeightGoalEditor from './WeightGoalEditor'
 import './GoalRing.css'
+import '../pages/ComparePage.css' // .cmp-preset chips (step-goal presets)
 
 const SLEEP_GOAL_H  = 8       // universally recommended
 const STEP_GOAL_DAY = 10_000  // universal daily target
@@ -184,6 +185,8 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
   const [showWeightLog,  setShowWeightLog]  = useState(false)
   const lastSyncedAt = useLastSynced()
   const [editingGoal,    setEditingGoal]    = useState(false)
+  const [editingSteps,   setEditingSteps]   = useState(false)
+  const [stepDraft,      setStepDraft]      = useState(10_000)
 
   // The most direct, reliable fix for "swiping anywhere while this modal
   // is open must never trigger a background sync": PullToRefresh itself
@@ -216,7 +219,7 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
     return () => clearTimeout(t)
   }, [typeIdx])
   useEffect(() => {
-    if (!showDetail) setEditingGoal(false)
+    if (!showDetail) { setEditingGoal(false); setEditingSteps(false) }
   }, [showDetail])
   // Locks background page scroll while this modal is open. `document.body`
   // was the wrong lock target — this app's `.app-shell` is `overflow:
@@ -599,6 +602,7 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
             // producing exactly the repeated "sync pops up" loop this is
             // meant to prevent.
             if (overlayDidSwipe.current) { overlayDidSwipe.current = false; return }
+            if (editingGoal || editingSteps) { setEditingGoal(false); setEditingSteps(false); return }
             setShowDetail(false)
           }}
         >
@@ -610,8 +614,15 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                 wrapper; the outer shell only clips. */}
             <div className="goal-ring-modal-scroll">
             <div className="goal-ring-modal-header">
-              <span className="goal-ring-modal-title">My Goals</span>
-              <button className="goal-ring-modal-close" onClick={() => setShowDetail(false)} aria-label="Close">
+              {editingGoal || editingSteps ? (
+                <button className="goal-ring-modal-back" onClick={() => { setEditingGoal(false); setEditingSteps(false) }}>
+                  <ChevronLeft size={18} /> My Goals
+                </button>
+              ) : (
+                <span className="goal-ring-modal-title">My Goals</span>
+              )}
+              <button className="goal-ring-modal-close" aria-label={editingGoal || editingSteps ? 'Back to My Goals' : 'Close'}
+                onClick={() => { if (editingGoal || editingSteps) { setEditingGoal(false); setEditingSteps(false) } else setShowDetail(false) }}>
                 <X size={20} />
               </button>
             </div>
@@ -621,7 +632,7 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                   the editor is about to change, and stacking everything at
                   once was exactly why opening "Edit Goal" previously meant
                   scrolling to reach the bottom of the form. */}
-              {!(goalType === 'weight' && editingGoal) && (
+              {!(goalType === 'weight' && editingGoal) && !editingSteps && (
                 <>
                   <div className="goal-ring-steps-head">
                     <span className="goal-ring-steps-icon goal-ring-key--warm"><Scale size={16} /></span>
@@ -681,7 +692,7 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                      silent for 'no-data'/'no-target' — nothing useful to say
                      yet, and an empty state would just be more text to scan
                      past. ── */}
-              {goalType === 'weight' && !editingGoal && (showPace || calorieTarget != null) && (
+              {goalType === 'weight' && !editingGoal && !editingSteps && (showPace || calorieTarget != null) && (
                 <div className="goal-ring-progress-card">
                   {showPace && pace && (
                     <div className={`goal-ring-pace goal-ring-pace--${pace.status}`}>
@@ -741,7 +752,37 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                 />
               )}
 
-              {!editingGoal && (
+              {editingSteps && (
+                <div className="goal-ring-steps-editor">
+                  <div className="goal-ring-steps-head">
+                    <span className="goal-ring-steps-icon goal-ring-key--cool"><Footprints size={16} /></span>
+                    <span className="goal-ring-steps-title">Daily Step Goal</span>
+                  </div>
+                  <div className="gr-stepper">
+                    <button type="button" aria-label="500 fewer steps" onClick={() => setStepDraft(v => Math.max(1000, v - 500))}><Minus size={18} /></button>
+                    <span className="gr-stepper-val">{stepDraft.toLocaleString()}<small>steps / day</small></span>
+                    <button type="button" aria-label="500 more steps" onClick={() => setStepDraft(v => Math.min(50000, v + 500))}><Plus size={18} /></button>
+                  </div>
+                  <div className="gr-step-presets">
+                    {[6000, 8000, 10000, 12000, 15000].map(n => (
+                      <button key={n} type="button" className={`cmp-preset ${stepDraft === n ? 'cmp-preset--active' : ''}`} onClick={() => setStepDraft(n)}>
+                        {n / 1000}k
+                      </button>
+                    ))}
+                  </div>
+                  <p className="goal-ring-modal-setup-hint">7,000–10,000 steps a day is linked with lower health risk for most adults. Pick a goal you can hit most days, then raise it.</p>
+                  <div className="wge-actions">
+                    <button className="wge-cancel" onClick={() => setEditingSteps(false)}>Cancel</button>
+                    <button className="wge-save" onClick={async () => {
+                      await setSetting('step-goal', stepDraft)
+                      setStepGoal(stepDraft)
+                      setEditingSteps(false)
+                    }}>Save Goal</button>
+                  </div>
+                </div>
+              )}
+
+              {!editingGoal && !editingSteps && (
                 <div className="goal-ring-steps-block">
                   <div className="goal-ring-steps-head">
                     <span className="goal-ring-steps-icon goal-ring-key--cool"><Footprints size={16} /></span>
@@ -765,13 +806,16 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
               )}
 
               <div className="goal-ring-modal-actions">
-                {goalType === 'weight' && editingGoal ? null : goalType === 'weight' ? (
+                {(editingGoal || editingSteps) ? null : goalType === 'weight' ? (
                   <>
                     <button className="goal-ring-modal-btn" onClick={() => setShowWeightLog(true)}>
                       Log Weight
                     </button>
                     <button className="goal-ring-modal-btn" onClick={openEditGoal}>
-                      Edit Goal
+                      Weight Goal
+                    </button>
+                    <button className="goal-ring-modal-btn" onClick={() => { setStepDraft(stepGoal); setEditingSteps(true) }}>
+                      Step Goal
                     </button>
                   </>
                 ) : (
@@ -788,7 +832,7 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                 )}
               </div>
 
-              {goalType === 'weight' && !editingGoal && latestWeight && (
+              {goalType === 'weight' && !editingGoal && !editingSteps && latestWeight && (
                 <p className="goal-ring-modal-last-synced">
                   Last Synced · {shortDate(latestWeight.date)}
                 </p>

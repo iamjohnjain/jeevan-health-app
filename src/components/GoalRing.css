@@ -618,3 +618,16 @@
 .goal-ring-steps-pct { font-size: 15px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .goal-ring-steps-bar { height: 8px; border-radius: 99px; background: var(--ring-track); overflow: hidden; margin-bottom: 8px; }
 .goal-ring-steps-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #A66BF5, #7C75FA 55%, #5B7FFF); }
+
+.goal-ring-modal-back {
+  display: inline-flex; align-items: center; gap: 2px; padding: 4px 8px 4px 0;
+  font-size: 16px; font-weight: 700; color: var(--text-primary); background: none; border: none; border-radius: 8px;
+}
+.gr-stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 14px; }
+.gr-stepper button {
+  width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
+  background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-primary);
+}
+.gr-stepper-val { display: flex; flex-direction: column; align-items: center; font-size: 34px; font-weight: 800; letter-spacing: -1px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.gr-stepper-val small { font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--text-secondary); }
+.gr-step-presets { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 12px; }
