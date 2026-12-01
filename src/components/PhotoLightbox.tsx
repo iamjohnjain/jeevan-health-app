@@ -230,10 +230,25 @@ function LightboxPane({ photos, initialIndex, pane, selectable, selected, onSele
     pane to select it when both are present) — all only meaningful for an
     already-saved photo, so a caller viewing a not-yet-saved staged photo
     simply omits them. */
+/** Side-by-side pane with an × to remove that photo from the comparison. */
+function PaneWrap({ show, onDeselect, children }: { show: boolean; onDeselect: () => void; children: React.ReactNode }) {
+  if (!show) return <>{children}</>
+  return (
+    <div className="lightbox-pane-wrap">
+      {children}
+      <button type="button" className="lightbox-deselect" onClick={e => { e.stopPropagation(); onDeselect() }} aria-label="Remove this photo and pick another">
+        <X size={14} />
+      </button>
+    </div>
+  )
+}
+
 export default function PhotoLightbox({
   primary, secondary, primaryInitialIndex = 0, secondaryInitialIndex = 0, onClose, onSave, onDelete, onSavePhoto, onSwipeDate,
-  onCompare, tags, tagKeyFor, onCreateTag,
+  onCompare, tags, tagKeyFor, onCreateTag, onDeselect,
 }: {
+  /** Side-by-side only: drop one photo and go back to picking another. */
+  onDeselect?: (pane: Pane) => void
   /** Opens "compare this photo with another" for the shown photo. */
   onCompare?: (photoId: string) => void
   /** Tag options for the Edit form's tag dropdown. */
@@ -366,6 +381,7 @@ export default function PhotoLightbox({
       </button>
 
       <div className={`lightbox-stage ${sideBySide ? 'lightbox-stage--split' : ''}`} onClick={e => e.stopPropagation()}>
+        <PaneWrap show={sideBySide && !!onDeselect} onDeselect={() => onDeselect?.('primary')}>
         <LightboxPane
           // Keyed on the list's own date (or photoId as a fallback) so
           // swiping to a different date's `primary` array — a totally new
@@ -382,7 +398,9 @@ export default function PhotoLightbox({
           onActiveChange={handleActiveChange}
           onSwipeDate={sideBySide ? undefined : onSwipeDate}
         />
+        </PaneWrap>
         {sideBySide && (
+          <PaneWrap show={!!onDeselect} onDeselect={() => onDeselect?.('secondary')}>
           <LightboxPane
             photos={secondary!}
             initialIndex={secondaryInitialIndex}
@@ -392,6 +410,7 @@ export default function PhotoLightbox({
             onSelect={() => setSelectedPane('secondary')}
             onActiveChange={handleActiveChange}
           />
+          </PaneWrap>
         )}
       </div>
 

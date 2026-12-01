@@ -16,12 +16,12 @@ export interface PhotoTag {
 export const PRESET_TAGS: PhotoTag[] = [
   { key: 'front', pose: 'front', label: 'Front', color: '#FB8A4C' },
   { key: 'back', pose: 'back', label: 'Back', color: '#5B7FFF' },
-  { key: 'side-left', pose: 'side-left', label: 'Side (L)', color: '#34D399' },
-  { key: 'side-right', pose: 'side-right', label: 'Side (R)', color: '#22D3EE' },
-  { key: 'flexed', pose: 'flexed', label: 'Flexed', color: '#A66BF5' },
+  { key: 'side-left', pose: 'side-left', label: 'Side (L)', color: '#EE7FA8' },
+  { key: 'side-right', pose: 'side-right', label: 'Side (R)', color: '#7F8CFF' },
+  { key: 'flexed', pose: 'flexed', label: 'Flexed', color: '#B472F2' },
 ]
 
-const CUSTOM_COLORS = ['#F472B6', '#FACC15', '#F87171', '#A3E635', '#E879F9', '#FDE68A', '#FB7185', '#94A3B8'] // distinct from the preset dots
+const CUSTOM_COLORS = ['#F9A46B', '#D57BD8', '#9AA8FF', '#F48FB1', '#C9A0FF', '#7FB2FF', '#F7B98A', '#E59AE0'] // softer steps along the brand gradient
 
 export function customTagColor(label: string): string {
   let h = 0

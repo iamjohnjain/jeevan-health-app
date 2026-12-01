@@ -367,7 +367,7 @@ function TagChips({ tags, selectedKey, onSelect, onAdd, includeAll }: {
       ))}
       {adding ? (
         <span className="pci-tag-new">
-          <input autoFocus value={draft} placeholder="New tag" maxLength={24}
+          <input autoFocus value={draft} placeholder="Custom Tag" maxLength={24}
             onChange={e => setDraft(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setAdding(false); setDraft('') } }}
             onBlur={commit} />
@@ -425,6 +425,7 @@ export default function CheckInsSection() {
   // Photo-to-photo compare picker (from the viewer's Compare button)
   const [pairBase, setPairBase] = useState<ProgressPhoto | null>(null)
   const [pairFilter, setPairFilter] = useState<string>('all')
+  const [pairShown, setPairShown] = useState<[ProgressPhoto, ProgressPhoto] | null>(null)
 
   const [lightboxSession, setLightboxSession] = useState<LightboxSession | null>(null)
   const [stagedLightbox, setStagedLightbox] = useState<{ photoDataUrl: string } | null>(null)
@@ -452,7 +453,8 @@ export default function CheckInsSection() {
     return t
   }
 
-  const visible = photos.filter(p => matchesTag(p, filterKey))
+  const dateFilterOn = comparing && (!!dateA || !!dateB)
+  const visible = photos.filter(p => matchesTag(p, filterKey) && (!dateFilterOn || p.date === dateA || p.date === dateB))
 
   useEffect(() => {
     if (!dateA || !dateB) { setProgression(null); return }
@@ -546,6 +548,7 @@ export default function CheckInsSection() {
     // Older photo on the left, newer on the right.
     const [a, b] = pairBase.date <= other.date ? [pairBase, other] : [other, pairBase]
     setPairBase(null)
+    setPairShown([a, b])
     await openComparePair([a], [b], 'primary', 0)
   }
 
@@ -573,8 +576,6 @@ export default function CheckInsSection() {
     }
   }
 
-  const photosA = dateA ? visible.filter(p => p.date === dateA) : []
-  const photosB = dateB ? visible.filter(p => p.date === dateB) : []
 
   return (
     <div className="progress-checkins-section">
@@ -642,21 +643,7 @@ export default function CheckInsSection() {
                 : ` — ${progression.weightDeltaLbs > 0 ? '+' : ''}${progression.weightDeltaLbs} lbs`)}
             </div>
           )}
-          {(dateA || dateB) && (
-            <div className="pci-compare-grid">
-              {([['primary', dateA, photosA], ['secondary', dateB, photosB]] as const).map(([pane, d, list]) => (
-                <div key={pane} className="pci-compare-col">
-                  <div className="pci-compare-col-label">{d ? formatFullDate(d) : 'Pick A Date'}</div>
-                  {list.length > 0 ? list.map((p, i) => (
-                    <div key={p.id} className="pci-compare-img-wrap" onClick={() => void openComparePair(photosA, photosB, pane, i)}>
-                      <img src={p.photoDataUrl} alt="" className="pci-compare-img" />
-                      <PhotoTagBadge photo={p} />
-                    </div>
-                  )) : <div className="pci-compare-empty">No photo for this date{filterKey !== 'all' ? ' and tag' : ''}.</div>}
-                </div>
-              ))}
-            </div>
-          )}
+          {(dateA || dateB) && <p className="pci-compare-hint">Showing only these dates below{filterKey !== 'all' ? ` · ${tagByKey(filterKey)?.label ?? ''}` : ''}.</p>}
         </div>
       )}
 
@@ -665,8 +652,8 @@ export default function CheckInsSection() {
           <div className="pci-history-title">Your Check-Ins</div>
           <span className="pci-history-count">{visible.length}</span>
         </div>
-        <TagChips tags={tags} selectedKey={filterKey} includeAll
-          onSelect={t => setFilterKey(t === 'all' ? 'all' : t.key)}
+        <TagChips tags={tags} selectedKey={filterKey}
+          onSelect={t => t !== 'all' && setFilterKey(k => (k === t.key ? 'all' : t.key))}
           onAdd={l => void addCustomTag(l)} />
         <div className="pci-grid">
           {visible.length === 0 ? (
@@ -698,8 +685,8 @@ export default function CheckInsSection() {
                 <span className="pci-pair-hint">Tap another photo to see them side by side.</span>
               </div>
             </div>
-            <TagChips tags={tags} selectedKey={pairFilter} includeAll
-              onSelect={t => setPairFilter(t === 'all' ? 'all' : t.key)} onAdd={l => void addCustomTag(l)} />
+            <TagChips tags={tags} selectedKey={pairFilter}
+              onSelect={t => t !== 'all' && setPairFilter(k => (k === t.key ? 'all' : t.key))} onAdd={l => void addCustomTag(l)} />
             <div className="pci-grid pci-pair-grid">
               {photos.filter(p => p.id !== pairBase.id && matchesTag(p, pairFilter)).map(p => (
                 <div key={p.id} className="pci-grid-item" onClick={() => void pickPairPhoto(p)}>
@@ -731,7 +718,12 @@ export default function CheckInsSection() {
           secondary={lightboxSession.secondary}
           primaryInitialIndex={lightboxSession.primaryIndex}
           secondaryInitialIndex={lightboxSession.secondaryIndex}
-          onClose={() => setLightboxSession(null)}
+          onClose={() => { setLightboxSession(null); setPairShown(null) }}
+          onDeselect={pairShown ? pane => {
+            // Keep the other photo and go back to choosing its partner.
+            const keep = pane === 'primary' ? pairShown[1] : pairShown[0]
+            setLightboxSession(null); setPairShown(null); setPairBase(keep)
+          } : undefined}
           onSave={handleLightboxSave}
           onDelete={handleLightboxDelete}
           onSavePhoto={handleLightboxSavePhoto}
