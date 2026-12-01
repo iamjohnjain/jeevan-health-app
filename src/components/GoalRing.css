@@ -604,8 +604,8 @@
 .goal-ring-key {
   width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; color: #fff; font-style: normal;
 }
-.goal-ring-key--warm { background: linear-gradient(135deg, #FB8A4C, #F47C86 55%, #E06FB8); }
-.goal-ring-key--cool { background: linear-gradient(135deg, #A66BF5, #7C75FA 55%, #5B7FFF); }
+.goal-ring-key--warm { background: linear-gradient(135deg, #FF7A2E, #FF3D6E 55%, #FF2BB0); }
+.goal-ring-key--cool { background: linear-gradient(135deg, #B44DFF, #6C5CFF 55%, #2E8BFF); }
 .goal-ring-legend { font-size: 12px; font-weight: 600; }
 
 .goal-ring-steps-block { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border-subtle); }
@@ -617,7 +617,7 @@
 .goal-ring-steps-title { flex: 1; font-size: 15px; font-weight: 700; color: var(--text-primary); }
 .goal-ring-steps-pct { font-size: 15px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .goal-ring-steps-bar { height: 8px; border-radius: 99px; background: var(--ring-track); overflow: hidden; margin-bottom: 8px; }
-.goal-ring-steps-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #A66BF5, #7C75FA 55%, #5B7FFF); }
+.goal-ring-steps-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #B44DFF, #6C5CFF 55%, #2E8BFF); }
 
 .goal-ring-modal-back {
   display: inline-flex; align-items: center; gap: 2px; padding: 4px 8px 4px 0;
