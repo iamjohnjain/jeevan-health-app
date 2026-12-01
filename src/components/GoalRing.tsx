@@ -808,11 +808,11 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
               <div className="goal-ring-modal-actions">
                 {(editingGoal || editingSteps) ? null : goalType === 'weight' ? (
                   <>
-                    <button className="goal-ring-modal-btn" onClick={() => setShowWeightLog(true)}>
-                      Log Weight
-                    </button>
                     <button className="goal-ring-modal-btn" onClick={openEditGoal}>
                       Weight Goal
+                    </button>
+                    <button className="goal-ring-modal-btn goal-ring-modal-btn--primary" onClick={() => setShowWeightLog(true)}>
+                      Log Weight
                     </button>
                     <button className="goal-ring-modal-btn" onClick={() => { setStepDraft(stepGoal); setEditingSteps(true) }}>
                       Step Goal

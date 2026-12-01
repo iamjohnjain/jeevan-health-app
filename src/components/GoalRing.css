@@ -631,3 +631,12 @@
 .gr-stepper-val { display: flex; flex-direction: column; align-items: center; font-size: 34px; font-weight: 800; letter-spacing: -1px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .gr-stepper-val small { font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--text-secondary); }
 .gr-step-presets { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 12px; }
+
+/* Log Weight — most-used action: rainbow ring always on, white label */
+.goal-ring-modal-btn--primary { position: relative; color: var(--text-primary); }
+.goal-ring-modal-btn--primary::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+  background: var(--gradient-ring);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+}
