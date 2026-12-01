@@ -17,7 +17,7 @@ export async function deletePhoto(id: string): Promise<void> {
 
 /** Corrects a saved photo's date and/or weight after the fact — capture/
     upload time isn't always accurate (e.g. a batch upload of older photos). */
-export async function updatePhoto(id: string, changes: { date?: string; weightKg?: number | null; photoDataUrl?: string }): Promise<ProgressPhoto | null> {
+export async function updatePhoto(id: string, changes: { date?: string; weightKg?: number | null; photoDataUrl?: string; pose?: ProgressPhotoPose; customLabel?: string }): Promise<ProgressPhoto | null> {
   const db = await getDB()
   const existing = await db.get('progress_photos', id)
   if (!existing) return null
@@ -26,6 +26,7 @@ export async function updatePhoto(id: string, changes: { date?: string; weightKg
     ...(changes.date !== undefined ? { date: changes.date } : {}),
     ...(changes.weightKg !== undefined ? { weightKg: changes.weightKg ?? undefined } : {}),
     ...(changes.photoDataUrl !== undefined ? { photoDataUrl: changes.photoDataUrl } : {}),
+    ...(changes.pose !== undefined ? { pose: changes.pose, customLabel: changes.pose === 'custom' ? changes.customLabel : undefined } : {}),
   }
   await db.put('progress_photos', updated)
   return updated

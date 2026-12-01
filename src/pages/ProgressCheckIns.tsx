@@ -1,14 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
-import { Camera, Video, Upload, X, Check, SwitchCamera, Calendar } from 'lucide-react'
+import { Camera, Video, Upload, X, Check, SwitchCamera, Calendar, ChevronLeft, ChevronRight, Plus, User } from 'lucide-react'
 import LiveCamera from '../components/LiveCamera'
 import PhotoLightbox, { type LightboxEntry } from '../components/PhotoLightbox'
 import DatePickerCalendar from '../components/DatePickerCalendar'
 import { compressImageUnderBytes } from '../lib/imageUtils'
-import { savePhoto, getPhotos, getPoseLabels, updatePhoto, deletePhoto } from '../db/progressPhotoStore'
-import type { ProgressPhoto, ProgressPhotoPose } from '../db'
+import { savePhoto, getPhotos, updatePhoto, deletePhoto } from '../db/progressPhotoStore'
+import type { ProgressPhoto } from '../db'
 import { getLatestSnapshots } from '../db/healthStore'
+import { getSetting, setSetting } from '../db/index'
+import { allTags, customTag, matchesTag, tagFor, type PhotoTag } from '../lib/photoTags'
 import { localDateStr, kgToLbs, lbsToKg, formatFullDate } from '../data/config'
 import './ProgressCheckIns.css'
 
@@ -45,10 +47,7 @@ async function findClosestWeightLbs(targetDate: string): Promise<{ weightLbs: nu
 }
 
 function poseLabel(photo: Pick<ProgressPhoto, 'pose' | 'customLabel'>): string {
-  if (photo.pose === 'custom') return photo.customLabel || 'Custom'
-  if (photo.pose === 'side-left') return 'Side (L)'
-  if (photo.pose === 'side-right') return 'Side (R)'
-  return photo.pose.charAt(0).toUpperCase() + photo.pose.slice(1)
+  return tagFor(photo).label
 }
 
 async function buildLightboxEntry(photo: ProgressPhoto): Promise<LightboxEntry> {
@@ -88,16 +87,12 @@ async function buildLightboxEntry(photo: ProgressPhoto): Promise<LightboxEntry> 
   }
 }
 
-const PRESET_POSES: { pose: ProgressPhotoPose; label: string }[] = [
-  { pose: 'front', label: 'Front' },
-  { pose: 'back', label: 'Back' },
-  { pose: 'side-left', label: 'Side (L)' },
-  { pose: 'side-right', label: 'Side (R)' },
-  { pose: 'flexed', label: 'Flexed' },
-]
-
-const MAX_FRAMES = 60
+/** No time limit — recording runs until the user taps Stop. To keep memory
+    bounded on a long take, frames are downscaled, and once the strip gets
+    long every other frame is dropped and the capture rate halves. */
+const THIN_AT_FRAMES = 360
 const CAPTURE_INTERVAL_MS = 120
+const MAX_FRAME_WIDTH = 1280
 
 interface CapturedFrame { url: string; blob: Blob }
 
@@ -116,6 +111,43 @@ interface CapturedFrame { url: string; blob: Blob }
     JPEG frames in memory. Reviewing/scrubbing is then just paging through
     that array of plain images — nothing to decode, nothing that can come
     back black. */
+/** Drag-to-scrub that moves RELATIVE to where the finger lands — tapping
+    the start of the bar doesn't jump there; sliding left/right steps
+    through frames smoothly, like swiping. Works on the bar and the image. */
+function useRelativeScrub(count: number, index: number, onChange: (i: number) => void) {
+  const trackRef = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ x: number; start: number; perPx: number } | null>(null)
+  const idxRef = useRef(index)
+  idxRef.current = index
+  function down(e: React.PointerEvent, perPx: number) {
+    if (count < 2) return
+    ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+    drag.current = { x: e.clientX, start: idxRef.current, perPx }
+  }
+  function move(e: React.PointerEvent) {
+    const d = drag.current
+    if (!d) return
+    const next = Math.max(0, Math.min(count - 1, Math.round(d.start + (e.clientX - d.x) * d.perPx)))
+    if (next !== idxRef.current) onChange(next)
+  }
+  function up() { drag.current = null }
+  const widthPerFrame = () => (trackRef.current?.clientWidth || 300) / Math.max(1, count - 1)
+  return {
+    trackRef,
+    // Bar: one full bar-width of drag = the whole recording.
+    track: {
+      onPointerDown: (e: React.PointerEvent) => down(e, 1 / widthPerFrame()),
+      onPointerMove: move, onPointerUp: up, onPointerCancel: up,
+    },
+    // Image: finer — a full screen-width swipe covers about a third of it.
+    surface: {
+      onPointerDown: (e: React.PointerEvent) => down(e, 1 / (widthPerFrame() * 3) ),
+      onPointerMove: move, onPointerUp: up, onPointerCancel: up,
+      style: { touchAction: 'none' as const },
+    },
+  }
+}
+
 function VideoFrameCapture({ onFrame, onClose }: { onFrame: (blob: Blob) => void; onClose: () => void }) {
   const liveVideoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -169,24 +201,41 @@ function VideoFrameCapture({ onFrame, onClose }: { onFrame: (blob: Blob) => void
     const video = liveVideoRef.current
     if (!video || !video.videoWidth) return Promise.resolve(null)
     const canvas = document.createElement('canvas')
-    canvas.width = video.videoWidth
-    canvas.height = video.videoHeight
+    const scale = Math.min(1, MAX_FRAME_WIDTH / video.videoWidth)
+    canvas.width = Math.round(video.videoWidth * scale)
+    canvas.height = Math.round(video.videoHeight * scale)
     const ctx = canvas.getContext('2d')
     if (!ctx) return Promise.resolve(null)
-    ctx.drawImage(video, 0, 0)
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
     return new Promise(resolve => {
       canvas.toBlob(blob => resolve(blob ? { url: URL.createObjectURL(blob), blob } : null), 'image/jpeg', 0.9)
     })
   }
 
+  const strideRef = useRef(1)
+  const tickRef = useRef(0)
+  const [elapsed, setElapsed] = useState(0)
+  const startedAtRef = useRef(0)
   function startRecording() {
     setTooShort(false)
     framesRef.current = []
+    strideRef.current = 1
+    tickRef.current = 0
+    startedAtRef.current = Date.now()
+    setElapsed(0)
     setRecording(true)
     captureIntervalRef.current = setInterval(async () => {
-      if (framesRef.current.length >= MAX_FRAMES) { stopRecording(); return }
+      setElapsed(Math.floor((Date.now() - startedAtRef.current) / 1000))
+      if (tickRef.current++ % strideRef.current !== 0) return
       const frame = await snapshotFrame()
-      if (frame) framesRef.current = [...framesRef.current, frame]
+      if (!frame) return
+      let next = [...framesRef.current, frame]
+      if (next.length >= THIN_AT_FRAMES) {
+        next.filter((_, i) => i % 2 === 1).forEach(f => URL.revokeObjectURL(f.url))
+        next = next.filter((_, i) => i % 2 === 0)
+        strideRef.current *= 2
+      }
+      framesRef.current = next
     }, CAPTURE_INTERVAL_MS)
   }
 
@@ -219,6 +268,7 @@ function VideoFrameCapture({ onFrame, onClose }: { onFrame: (blob: Blob) => void
   function stepFrame(delta: number) {
     setFrameIndex(i => Math.min(frames.length - 1, Math.max(0, i + delta)))
   }
+  const scrub = useRelativeScrub(frames.length, frameIndex, setFrameIndex)
 
   if (failed) {
     return createPortal(
@@ -237,7 +287,7 @@ function VideoFrameCapture({ onFrame, onClose }: { onFrame: (blob: Blob) => void
       {phase === 'recording' ? (
         <>
           <video ref={liveVideoRef} autoPlay playsInline muted className="vfc-video" />
-          {recording && <div className="vfc-recording-badge"><span className="vfc-recording-dot" /> Recording…</div>}
+          {recording && <div className="vfc-recording-badge"><span className="vfc-recording-dot" /> Recording · {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}</div>}
           {!recording && (
             <button
               className="vfc-flip-btn"
@@ -265,20 +315,20 @@ function VideoFrameCapture({ onFrame, onClose }: { onFrame: (blob: Blob) => void
         </>
       ) : (
         <>
-          <img src={frames[frameIndex]?.url} className="vfc-video" alt="Captured frame" />
+          <img src={frames[frameIndex]?.url} className="vfc-video" alt="Captured frame" {...scrub.surface} />
           <div className="vfc-scrub-controls">
             {savedCount > 0 && <div className="vfc-saved-count">{savedCount} frame{savedCount === 1 ? '' : 's'} saved</div>}
-            <input
-              className="vfc-scrub-range"
-              type="range" min={0} max={Math.max(0, frames.length - 1)} step={1} value={frameIndex}
-              onChange={e => setFrameIndex(Number(e.target.value))}
-            />
+            <div className="vfc-scrub-track" ref={scrub.trackRef} {...scrub.track}
+              role="slider" aria-label="Frame" aria-valuemin={1} aria-valuemax={frames.length} aria-valuenow={frameIndex + 1}>
+              <div className="vfc-scrub-thumb" style={{ left: `${frames.length > 1 ? frameIndex / (frames.length - 1) * 100 : 0}%` }} />
+            </div>
+            <div className="vfc-scrub-meta">Frame {frameIndex + 1} of {frames.length} · swipe anywhere to scrub</div>
             <div className="vfc-scrub-row">
-              <button onClick={() => stepFrame(-1)}>Prev</button>
+              <button className="vfc-arrow-btn" onClick={() => stepFrame(-1)} disabled={frameIndex === 0} aria-label="Previous frame"><ChevronLeft size={22} /></button>
               <button className="vfc-capture-btn" onClick={captureCurrentFrame}>
                 <Camera size={16} /> Save This Frame
               </button>
-              <button onClick={() => stepFrame(1)}>Next</button>
+              <button className="vfc-arrow-btn" onClick={() => stepFrame(1)} disabled={frameIndex >= frames.length - 1} aria-label="Next frame"><ChevronRight size={22} /></button>
             </div>
             <button className="vfc-done-btn" onClick={onClose}>Done</button>
           </div>
@@ -289,100 +339,121 @@ function VideoFrameCapture({ onFrame, onClose }: { onFrame: (blob: Blob) => void
   )
 }
 
-function PoseChips({ selected, onSelect, extraLabels }: {
-  selected: ProgressPhotoPose | 'all' | null
-  onSelect: (pose: ProgressPhotoPose, customLabel?: string) => void
-  extraLabels: string[]
+/** Tag chips with colour dots, plus a "+" chip to create a custom tag. */
+function TagChips({ tags, selectedKey, onSelect, onAdd, includeAll }: {
+  tags: PhotoTag[]
+  selectedKey: string | null
+  onSelect: (tag: PhotoTag | 'all') => void
+  onAdd: (label: string) => void
+  includeAll?: boolean
 }) {
+  const [adding, setAdding] = useState(false)
+  const [draft, setDraft] = useState('')
+  function commit() {
+    const l = draft.trim()
+    if (l) onAdd(l)
+    setDraft(''); setAdding(false)
+  }
   return (
-    <div className="pci-pose-chips">
-      {PRESET_POSES.map(p => (
-        <button
-          key={p.pose}
-          className={`pci-chip ${selected === p.pose ? 'pci-chip--active' : ''}`}
-          onClick={() => onSelect(p.pose)}
-        >
-          {p.label}
+    <div className="pci-tags">
+      {includeAll && (
+        <button type="button" className={`pci-tag ${selectedKey === 'all' ? 'pci-tag--active' : ''}`} onClick={() => onSelect('all')}>All</button>
+      )}
+      {tags.map(t => (
+        <button key={t.key} type="button" className={`pci-tag ${selectedKey === t.key ? 'pci-tag--active' : ''}`}
+          style={{ ['--tag' as string]: t.color }} onClick={() => onSelect(t)}>
+          <span className="pci-tag-dot" />{t.label}
         </button>
       ))}
-      {extraLabels.map(label => (
-        <button
-          key={label}
-          className={`pci-chip ${selected === 'custom' ? 'pci-chip--active' : ''}`}
-          onClick={() => onSelect('custom', label)}
-        >
-          {label}
-        </button>
-      ))}
+      {adding ? (
+        <span className="pci-tag-new">
+          <input autoFocus value={draft} placeholder="New tag" maxLength={24}
+            onChange={e => setDraft(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setAdding(false); setDraft('') } }}
+            onBlur={commit} />
+        </span>
+      ) : (
+        <button type="button" className="pci-tag pci-tag--add" onClick={() => setAdding(true)} aria-label="Add a tag"><Plus size={14} /></button>
+      )}
     </div>
   )
+}
+
+/** Two people with a divider — the Compare action's icon. */
+function CompareIcon({ size = 22 }: { size?: number }) {
+  return (
+    <span className="pci-compare-icon" style={{ height: size }}>
+      <User size={size * 0.82} /><span className="pci-compare-icon-line" /><User size={size * 0.82} />
+    </span>
+  )
+}
+
+function PhotoTagBadge({ photo }: { photo: ProgressPhoto }) {
+  const t = tagFor(photo)
+  return <span className="pci-badge" style={{ ['--tag' as string]: t.color }}><span className="pci-tag-dot" />{t.label}</span>
 }
 
 interface StagedPhoto {
   localId: string
   dataUrl: string
-  pose: ProgressPhotoPose | null
-  customLabel: string
-  customInputOpen: boolean
+  tagKey: string | null
   saving: boolean
 }
 
 function genLocalId() { return `staged_${Date.now()}_${Math.random().toString(36).slice(2, 6)}` }
 
-/** The Capture/Compare photo check-in UI — mounted as the default view of
-    the Progress tab (see WorkoutProgressPage.tsx) rather than its own
-    route, per explicit request to make check-ins "the first thing they see
-    when they click progress." No page chrome of its own (sub-nav, header)
-    — the parent page owns that. */
-export default function CheckInsSection() {
-  const [mode, setMode] = useState<'capture' | 'compare'>('capture')
+const TAGS_KEY = 'photo-tags'
 
-  // ── Capture state ── a list, not a single slot: scrubbing a recording can
-  // produce several captured frames before the user tags/saves any of them,
-  // so each one needs its own card rather than overwriting the last.
+/** Progress photos — capture, browse by tag, and compare, all on one page
+    (the Progress tab's default view; the parent page owns the chrome). */
+export default function CheckInsSection() {
   const [staged, setStaged] = useState<StagedPhoto[]>([])
   const [showCamera, setShowCamera] = useState(false)
   const [showRecorder, setShowRecorder] = useState(false)
   const [sessionSavedCount, setSessionSavedCount] = useState(0)
-  const [knownCustomLabels, setKnownCustomLabels] = useState<string[]>([])
+  const [customLabels, setCustomLabels] = useState<string[]>([])
+  const [photos, setPhotos] = useState<ProgressPhoto[]>([])
+  const [filterKey, setFilterKey] = useState<string>('all')
 
-  // ── Compare state ──
-  const [filterPose, setFilterPose] = useState<ProgressPhotoPose | 'all'>('all')
-  const [filterCustomLabel, setFilterCustomLabel] = useState<string | undefined>(undefined)
+  // Compare (date vs date) — opened by the Compare action
+  const [comparing, setComparing] = useState(false)
   const [dateA, setDateA] = useState('')
   const [dateB, setDateB] = useState('')
-  const [comparePhotos, setComparePhotos] = useState<ProgressPhoto[]>([])
-  const [compareCustomLabels, setCompareCustomLabels] = useState<string[]>([])
+  const [pickingDate, setPickingDate] = useState<'A' | 'B' | null>(null)
+  const [progression, setProgression] = useState<{ daysBetween: number; weightDeltaLbs: number | null } | null>(null)
+
+  // Photo-to-photo compare picker (from the viewer's Compare button)
+  const [pairBase, setPairBase] = useState<ProgressPhoto | null>(null)
+  const [pairFilter, setPairFilter] = useState<string>('all')
+
   const [lightboxSession, setLightboxSession] = useState<LightboxSession | null>(null)
   const [stagedLightbox, setStagedLightbox] = useState<{ photoDataUrl: string } | null>(null)
-  const [progression, setProgression] = useState<{ daysBetween: number; weightDeltaLbs: number | null } | null>(null)
-  const [pickingDate, setPickingDate] = useState<'A' | 'B' | null>(null)
   const uploadInputRef = useRef<HTMLInputElement>(null)
 
-  const loadCustomLabels = useCallback(async () => {
-    const labels = await getPoseLabels()
-    const custom = labels.filter(l => l.pose === 'custom').map(l => l.label)
-    setKnownCustomLabels(custom)
-    setCompareCustomLabels(custom)
-  }, [])
+  const tags = allTags([
+    ...customLabels,
+    ...photos.filter(p => p.pose === 'custom' && p.customLabel).map(p => p.customLabel!),
+  ])
+  const tagByKey = (k: string | null) => tags.find(t => t.key === k)
 
-  useEffect(() => { void loadCustomLabels() }, [loadCustomLabels])
+  const refresh = useCallback(async () => { setPhotos(await getPhotos()) }, [])
+  useEffect(() => {
+    void refresh()
+    getSetting<string[]>(TAGS_KEY, []).then(setCustomLabels)
+  }, [refresh])
 
-  const refreshComparePhotos = useCallback(async () => {
-    const filter = filterPose === 'all'
-      ? undefined
-      : { pose: filterPose, customLabel: filterPose === 'custom' ? filterCustomLabel : undefined }
-    const all = await getPhotos(filter)
-    setComparePhotos(all)
-  }, [filterPose, filterCustomLabel])
+  async function addCustomTag(label: string): Promise<PhotoTag> {
+    const t = customTag(label)
+    if (!tags.some(x => x.key === t.key)) {
+      const next = [...customLabels, t.label]
+      setCustomLabels(next)
+      await setSetting(TAGS_KEY, next)
+    }
+    return t
+  }
 
-  // Loaded regardless of which tab is active — Capture now shows a full
-  // history list too, not just Compare's grid, so both need this.
-  useEffect(() => { void refreshComparePhotos() }, [refreshComparePhotos])
+  const visible = photos.filter(p => matchesTag(p, filterKey))
 
-  // Days-between + weight delta between the two selected dates, when both
-  // are set — factual framing only ("+2.3 lbs" / "no change"), nothing
-  // invented about what the photos themselves show.
   useEffect(() => {
     if (!dateA || !dateB) { setProgression(null); return }
     let cancelled = false
@@ -395,11 +466,6 @@ export default function CheckInsSection() {
     return () => { cancelled = true }
   }, [dateA, dateB])
 
-  /** Opens a swipe-paged session for one date's photos — the main "All"
-      grid groups by date too (every photo sharing `clicked.date`, already
-      narrowed by the active pose filter since `list` is `comparePhotos`),
-      so swiping browses other shots from that same day, never a different
-      date. */
   async function openGridLightbox(clicked: ProgressPhoto, list: ProgressPhoto[]) {
     const sameDate = list.filter(p => p.date === clicked.date)
     const entries = await Promise.all(sameDate.map(buildLightboxEntry))
@@ -407,28 +473,19 @@ export default function CheckInsSection() {
     setLightboxSession({ primary: entries, primaryIndex: Math.max(0, index), secondaryIndex: 0 })
   }
 
-  /** Horizontal swipe in the single-photo viewer — moves to the adjacent
-      check-in DATE (a whole new `primary` list), not just the next index
-      within the current one. `comparePhotos` is already newest-first
-      (getPhotos()'s own sort), so "next" steps deeper into history
-      (older) and "prev" steps back toward the most recent — only wired up
-      for the grid/history viewer, never Compare's side-by-side session. */
   async function handleSwipeDate(direction: 'prev' | 'next') {
     const currentDate = lightboxSession?.primary[0]?.date
     if (!currentDate) return
-    const uniqueDates = Array.from(new Set(comparePhotos.map(p => p.date)))
+    const uniqueDates = Array.from(new Set(visible.map(p => p.date)))
     const idx = uniqueDates.indexOf(currentDate)
     if (idx === -1) return
     const targetIdx = direction === 'next' ? idx + 1 : idx - 1
     if (targetIdx < 0 || targetIdx >= uniqueDates.length) return
-    const sameDate = comparePhotos.filter(p => p.date === uniqueDates[targetIdx])
+    const sameDate = visible.filter(p => p.date === uniqueDates[targetIdx])
     const entries = await Promise.all(sameDate.map(buildLightboxEntry))
     setLightboxSession({ primary: entries, primaryIndex: 0, secondaryIndex: 0 })
   }
 
-  /** Opens the Compare-mode side-by-side session — `aList`/`bList` are each
-      one date's full photo set (already pose-filtered); each pane pages
-      through its own list independently, they don't move together. */
   async function openComparePair(aList: ProgressPhoto[], bList: ProgressPhoto[], pane: Pane, clickedIndex: number) {
     const [primary, secondary] = await Promise.all([
       Promise.all(aList.map(buildLightboxEntry)),
@@ -441,210 +498,132 @@ export default function CheckInsSection() {
     })
   }
 
-  async function handleLightboxSave(pane: Pane, photoId: string, changes: { date: string; weightLbs: number | null }) {
+  async function handleLightboxSave(pane: Pane, photoId: string, changes: { date: string; weightLbs: number | null; tagKey?: string }) {
+    const tag = changes.tagKey ? tagByKey(changes.tagKey) : undefined
     const updated = await updatePhoto(photoId, {
       date: changes.date,
       weightKg: changes.weightLbs != null ? lbsToKg(changes.weightLbs) : null,
+      ...(tag ? { pose: tag.pose, customLabel: tag.customLabel } : {}),
     })
     if (!updated) return
-    await refreshComparePhotos()
-    const newEntry = await buildLightboxEntry(updated)
-    patchLightboxEntry(pane, photoId, newEntry)
+    await refresh()
+    patchLightboxEntry(pane, photoId, await buildLightboxEntry(updated))
   }
 
   async function handleLightboxSavePhoto(pane: Pane, photoId: string, newDataUrl: string) {
     const updated = await updatePhoto(photoId, { photoDataUrl: newDataUrl })
     if (!updated) return
-    await refreshComparePhotos()
-    const newEntry = await buildLightboxEntry(updated)
-    patchLightboxEntry(pane, photoId, newEntry)
+    await refresh()
+    patchLightboxEntry(pane, photoId, await buildLightboxEntry(updated))
   }
 
-  /** Replaces one photo's entry in whichever pane's array holds it, by
-      photoId rather than by array position — each pane's current position
-      lives inside PhotoLightbox's own LightboxPane state now (it pages
-      independently), so this component only ever knows the photo's id,
-      not which index it's currently sitting at. */
   function patchLightboxEntry(pane: Pane, photoId: string, newEntry: LightboxEntry) {
     setLightboxSession(session => {
       if (!session) return session
       const key = pane === 'secondary' ? 'secondary' : 'primary'
       const arr = session[key]
       if (!arr) return session
-      const next = arr.map(e => (e?.photoId === photoId ? newEntry : e))
-      return { ...session, [key]: next }
+      return { ...session, [key]: arr.map(e => (e?.photoId === photoId ? newEntry : e)) }
     })
   }
 
   async function handleLightboxDelete(_pane: Pane, photoId: string) {
     await deletePhoto(photoId)
     setLightboxSession(null)
-    await refreshComparePhotos()
+    await refresh()
+  }
+
+  function handleLightboxCompare(photoId: string) {
+    const base = photos.find(p => p.id === photoId)
+    if (!base) return
+    setLightboxSession(null)
+    setPairFilter('all')
+    setPairBase(base)
+  }
+
+  async function pickPairPhoto(other: ProgressPhoto) {
+    if (!pairBase) return
+    // Older photo on the left, newer on the right.
+    const [a, b] = pairBase.date <= other.date ? [pairBase, other] : [other, pairBase]
+    setPairBase(null)
+    await openComparePair([a], [b], 'primary', 0)
   }
 
   async function handleStagedBlob(blob: Blob) {
     const dataUrl = await compressImageUnderBytes(blob, 1_500_000, 1600)
-    setStaged(cur => [...cur, { localId: genLocalId(), dataUrl, pose: null, customLabel: '', customInputOpen: false, saving: false }])
+    setStaged(cur => [...cur, { localId: genLocalId(), dataUrl, tagKey: null, saving: false }])
   }
 
   function updateStaged(localId: string, patch: Partial<StagedPhoto>) {
     setStaged(cur => cur.map(s => (s.localId === localId ? { ...s, ...patch } : s)))
   }
 
-  function discardStaged(localId: string) {
-    setStaged(cur => cur.filter(s => s.localId !== localId))
-  }
-
   async function saveStaged(localId: string) {
     const item = staged.find(s => s.localId === localId)
-    if (!item || !item.pose || item.saving) return
-    if (item.pose === 'custom' && !item.customLabel.trim()) return
+    const tag = tagByKey(item?.tagKey ?? null)
+    if (!item || !tag || item.saving) return
     updateStaged(localId, { saving: true })
     try {
-      await savePhoto({
-        date: localDateStr(),
-        pose: item.pose,
-        customLabel: item.pose === 'custom' ? item.customLabel.trim() : undefined,
-        photoDataUrl: item.dataUrl,
-      })
+      await savePhoto({ date: localDateStr(), pose: tag.pose, customLabel: tag.customLabel, photoDataUrl: item.dataUrl })
       setStaged(cur => cur.filter(s => s.localId !== localId))
       setSessionSavedCount(c => c + 1)
-      await loadCustomLabels()
+      await refresh()
     } catch {
       updateStaged(localId, { saving: false })
     }
   }
 
-  const photosA = dateA ? comparePhotos.filter(p => p.date === dateA) : []
-  const photosB = dateB ? comparePhotos.filter(p => p.date === dateB) : []
-  const showingCompare = !!dateA || !!dateB
+  const photosA = dateA ? visible.filter(p => p.date === dateA) : []
+  const photosB = dateB ? visible.filter(p => p.date === dateB) : []
 
   return (
     <div className="progress-checkins-section">
-      <div className="pci-mode-toggle">
-        <button className={mode === 'capture' ? 'pci-mode-active' : ''} onClick={() => setMode('capture')}>Capture</button>
-        <button className={mode === 'compare' ? 'pci-mode-active' : ''} onClick={() => setMode('compare')}>Compare</button>
+      <div className="pci-capture-actions">
+        <button className="pci-capture-btn" onClick={() => setShowCamera(true)}>
+          <Camera size={22} /><span>Take Photo</span>
+        </button>
+        <button className="pci-capture-btn" onClick={() => setShowRecorder(true)}>
+          <Video size={22} /><span>Record &amp; Pick Frames</span>
+        </button>
+        <button className="pci-capture-btn" onClick={() => uploadInputRef.current?.click()}>
+          <Upload size={22} /><span>Upload</span>
+        </button>
+        <button className={`pci-capture-btn ${comparing ? 'pci-capture-btn--on' : ''}`} onClick={() => setComparing(c => !c)} aria-pressed={comparing}>
+          <CompareIcon /><span>Compare</span>
+        </button>
+        <input ref={uploadInputRef} type="file" accept="image/*" multiple style={{ display: 'none' }}
+          onChange={e => { for (const f of Array.from(e.target.files ?? [])) void handleStagedBlob(f); e.target.value = '' }} />
       </div>
 
-      {mode === 'capture' && (
-        <div className="pci-capture">
-          <div className="pci-capture-actions">
-            <button className="pci-capture-btn" onClick={() => setShowCamera(true)}>
-              <Camera size={22} />
-              <span>Take Photo</span>
-            </button>
-            <button className="pci-capture-btn" onClick={() => setShowRecorder(true)}>
-              <Video size={22} />
-              <span>Record &amp; Pick Frames</span>
-            </button>
-            <button className="pci-capture-btn" onClick={() => uploadInputRef.current?.click()}>
-              <Upload size={22} />
-              <span>Upload</span>
-            </button>
-            <input
-              ref={uploadInputRef}
-              type="file"
-              accept="image/*"
-              style={{ display: 'none' }}
-              onChange={e => { const f = e.target.files?.[0]; if (f) void handleStagedBlob(f) }}
-            />
-          </div>
-
-          {sessionSavedCount > 0 && staged.length === 0 && (
-            <div className="pci-saved-note"><Check size={14} /> {sessionSavedCount} saved to your check-ins this session.</div>
-          )}
-
-          {staged.map(item => (
-            <div key={item.localId} className="pci-stage">
-              <img
-                src={item.dataUrl}
-                alt=""
-                className="pci-stage-img"
-                onClick={() => setStagedLightbox({ photoDataUrl: item.dataUrl })}
-              />
-
-              <div className="pci-stage-pose">
-                <PoseChips
-                  selected={item.pose}
-                  extraLabels={knownCustomLabels}
-                  onSelect={(pose, label) => {
-                    if (pose === 'custom') {
-                      updateStaged(item.localId, { pose: 'custom', customLabel: label ?? '', customInputOpen: !label })
-                    } else {
-                      updateStaged(item.localId, { pose, customInputOpen: false })
-                    }
-                  }}
-                />
-                <button
-                  className={`pci-chip ${item.pose === 'custom' && item.customInputOpen ? 'pci-chip--active' : ''}`}
-                  onClick={() => updateStaged(item.localId, { pose: 'custom', customInputOpen: true, customLabel: '' })}
-                >
-                  Custom…
-                </button>
-              </div>
-
-              {item.pose === 'custom' && item.customInputOpen && (
-                <input
-                  className="pci-custom-input"
-                  placeholder="e.g. vacuum pose"
-                  value={item.customLabel}
-                  onChange={e => updateStaged(item.localId, { customLabel: e.target.value })}
-                  autoFocus
-                />
-              )}
-
-              <div className="pci-stage-actions">
-                <button className="pci-discard-btn" onClick={() => discardStaged(item.localId)}>Discard</button>
-                <button
-                  className="pci-save-btn"
-                  onClick={() => void saveStaged(item.localId)}
-                  disabled={!item.pose || item.saving || (item.pose === 'custom' && !item.customLabel.trim())}
-                >
-                  {item.saving ? 'Saving…' : 'Save'}
-                </button>
-              </div>
-            </div>
-          ))}
-
-          {comparePhotos.length > 0 && (
-            <div className="pci-history">
-              <div className="pci-history-title">Your Check-Ins</div>
-              <div className="pci-grid">
-                {comparePhotos.map(p => (
-                  <div key={p.id} className="pci-grid-item" onClick={() => void openGridLightbox(p, comparePhotos)}>
-                    <motion.img src={p.photoDataUrl} alt="" layoutId={`ckin-photo-${p.id}`} />
-                    <span>{formatFullDate(p.date)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+      {sessionSavedCount > 0 && staged.length === 0 && (
+        <div className="pci-saved-note"><Check size={14} /> {sessionSavedCount} saved to your check-ins this session.</div>
       )}
 
-      {mode === 'compare' && (
-        <div className="pci-compare">
-          <div className="pci-chip-row">
-            {/* "All" first — rendered after the pose chips (its logical
-                "reset" position) it was consistently the one left-over chip
-                wrapping onto its own row; first position always lands on
-                row one regardless of how the rest wrap. */}
-            <button
-              className={`pci-chip pci-chip--all ${filterPose === 'all' ? 'pci-chip--active' : ''}`}
-              onClick={() => { setFilterPose('all'); setFilterCustomLabel(undefined) }}
-            >
-              All
-            </button>
-            <PoseChips
-              selected={filterPose}
-              extraLabels={compareCustomLabels}
-              onSelect={(pose, label) => {
-                setFilterPose(pose)
-                setFilterCustomLabel(pose === 'custom' ? label : undefined)
-              }}
-            />
+      {staged.map(item => {
+        const tag = tagByKey(item.tagKey)
+        return (
+          <div key={item.localId} className="pci-stage">
+            <div className="pci-stage-img-wrap">
+              <img src={item.dataUrl} alt="" className="pci-stage-img" onClick={() => setStagedLightbox({ photoDataUrl: item.dataUrl })} />
+              {tag && <span className="pci-badge pci-badge--over" style={{ ['--tag' as string]: tag.color }}><span className="pci-tag-dot" />{tag.label}</span>}
+            </div>
+            <div className="pci-stage-label">Tag this photo</div>
+            <TagChips tags={tags} selectedKey={item.tagKey}
+              onSelect={t => t !== 'all' && updateStaged(item.localId, { tagKey: t.key })}
+              onAdd={async l => { const t = await addCustomTag(l); updateStaged(item.localId, { tagKey: t.key }) }} />
+            <div className="pci-stage-actions">
+              <button className="pci-discard-btn" onClick={() => setStaged(cur => cur.filter(s => s.localId !== item.localId))}>Discard</button>
+              <button className="pci-save-btn" onClick={() => void saveStaged(item.localId)} disabled={!tag || item.saving}>
+                {item.saving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
           </div>
+        )
+      })}
 
+      {comparing && (
+        <div className="pci-compare-panel">
+          <div className="pci-compare-panel-title">Compare two dates</div>
           <div className="pci-date-row">
             <button className="pci-date-btn" onClick={() => setPickingDate('A')}>
               <Calendar size={14} /> {dateA ? formatFullDate(dateA) : 'Date'}
@@ -654,50 +633,87 @@ export default function CheckInsSection() {
               <Calendar size={14} /> {dateB ? formatFullDate(dateB) : 'Date'}
             </button>
           </div>
-          {(dateA || dateB) && (
-            <button className="pci-clear-dates" onClick={() => { setDateA(''); setDateB('') }}>Clear</button>
+          {(dateA || dateB) && <button className="pci-clear-dates" onClick={() => { setDateA(''); setDateB('') }}>Clear</button>}
+          {progression && (
+            <div className="pci-progression">
+              {progression.daysBetween} day{progression.daysBetween === 1 ? '' : 's'} apart
+              {progression.weightDeltaLbs != null && (progression.weightDeltaLbs === 0
+                ? ' — no change in weight'
+                : ` — ${progression.weightDeltaLbs > 0 ? '+' : ''}${progression.weightDeltaLbs} lbs`)}
+            </div>
           )}
-
-          {showingCompare ? (
-            <>
-              {progression && (
-                <div className="pci-progression">
-                  {progression.daysBetween} day{progression.daysBetween === 1 ? '' : 's'} apart
-                  {progression.weightDeltaLbs != null && (
-                    progression.weightDeltaLbs === 0
-                      ? ' — no change in weight'
-                      : ` — ${progression.weightDeltaLbs > 0 ? '+' : ''}${progression.weightDeltaLbs} lbs`
-                  )}
-                </div>
-              )}
-              <div className="pci-compare-grid">
-                <div className="pci-compare-col">
-                  <div className="pci-compare-col-label">{dateA ? formatFullDate(dateA) : 'Pick A Date'}</div>
-                  {photosA.length > 0 ? photosA.map((p, i) => (
-                    <img key={p.id} src={p.photoDataUrl} alt="" className="pci-compare-img" onClick={() => void openComparePair(photosA, photosB, 'primary', i)} />
-                  )) : <div className="pci-compare-empty">No photo for this date/pose.</div>}
-                </div>
-                <div className="pci-compare-col">
-                  <div className="pci-compare-col-label">{dateB ? formatFullDate(dateB) : 'Pick A Date'}</div>
-                  {photosB.length > 0 ? photosB.map((p, i) => (
-                    <img key={p.id} src={p.photoDataUrl} alt="" className="pci-compare-img" onClick={() => void openComparePair(photosA, photosB, 'secondary', i)} />
-                  )) : <div className="pci-compare-empty">No photo for this date/pose.</div>}
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="pci-grid">
-              {comparePhotos.length === 0 ? (
-                <div className="pci-empty">No check-ins yet{filterPose !== 'all' ? ' for this pose' : ''}.</div>
-              ) : comparePhotos.map(p => (
-                <div key={p.id} className="pci-grid-item" onClick={() => void openGridLightbox(p, comparePhotos)}>
-                  <motion.img src={p.photoDataUrl} alt="" layoutId={`ckin-photo-${p.id}`} />
-                  <span>{formatFullDate(p.date)}</span>
+          {(dateA || dateB) && (
+            <div className="pci-compare-grid">
+              {([['primary', dateA, photosA], ['secondary', dateB, photosB]] as const).map(([pane, d, list]) => (
+                <div key={pane} className="pci-compare-col">
+                  <div className="pci-compare-col-label">{d ? formatFullDate(d) : 'Pick A Date'}</div>
+                  {list.length > 0 ? list.map((p, i) => (
+                    <div key={p.id} className="pci-compare-img-wrap" onClick={() => void openComparePair(photosA, photosB, pane, i)}>
+                      <img src={p.photoDataUrl} alt="" className="pci-compare-img" />
+                      <PhotoTagBadge photo={p} />
+                    </div>
+                  )) : <div className="pci-compare-empty">No photo for this date{filterKey !== 'all' ? ' and tag' : ''}.</div>}
                 </div>
               ))}
             </div>
           )}
         </div>
+      )}
+
+      <div className="pci-history">
+        <div className="pci-history-head">
+          <div className="pci-history-title">Your Check-Ins</div>
+          <span className="pci-history-count">{visible.length}</span>
+        </div>
+        <TagChips tags={tags} selectedKey={filterKey} includeAll
+          onSelect={t => setFilterKey(t === 'all' ? 'all' : t.key)}
+          onAdd={l => void addCustomTag(l)} />
+        <div className="pci-grid">
+          {visible.length === 0 ? (
+            <div className="pci-empty">No check-ins yet{filterKey !== 'all' ? ' with this tag' : ''}.</div>
+          ) : visible.map(p => (
+            <div key={p.id} className="pci-grid-item" onClick={() => void openGridLightbox(p, visible)}>
+              <div className="pci-grid-img">
+                <motion.img src={p.photoDataUrl} alt="" layoutId={`ckin-photo-${p.id}`} />
+                <PhotoTagBadge photo={p} />
+              </div>
+              <span>{formatFullDate(p.date)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {pairBase && createPortal(
+        <div className="pci-pair-overlay" onClick={() => setPairBase(null)}>
+          <div className="pci-pair-sheet" onClick={e => e.stopPropagation()}>
+            <div className="pci-pair-head">
+              <span className="pci-pair-title">Compare with…</span>
+              <button className="pci-pair-close" onClick={() => setPairBase(null)} aria-label="Close"><X size={16} /></button>
+            </div>
+            <div className="pci-pair-base">
+              <div className="pci-pair-base-img"><img src={pairBase.photoDataUrl} alt="" /><PhotoTagBadge photo={pairBase} /></div>
+              <div className="pci-pair-base-text">
+                <strong>Selected</strong>
+                <span>{formatFullDate(pairBase.date)}</span>
+                <span className="pci-pair-hint">Tap another photo to see them side by side.</span>
+              </div>
+            </div>
+            <TagChips tags={tags} selectedKey={pairFilter} includeAll
+              onSelect={t => setPairFilter(t === 'all' ? 'all' : t.key)} onAdd={l => void addCustomTag(l)} />
+            <div className="pci-grid pci-pair-grid">
+              {photos.filter(p => p.id !== pairBase.id && matchesTag(p, pairFilter)).map(p => (
+                <div key={p.id} className="pci-grid-item" onClick={() => void pickPairPhoto(p)}>
+                  <div className="pci-grid-img"><img src={p.photoDataUrl} alt="" /><PhotoTagBadge photo={p} /></div>
+                  <span>{formatFullDate(p.date)}</span>
+                </div>
+              ))}
+              {photos.filter(p => p.id !== pairBase.id && matchesTag(p, pairFilter)).length === 0 && (
+                <div className="pci-empty">No other photos{pairFilter !== 'all' ? ' with this tag' : ''}.</div>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body,
       )}
 
       {showCamera && (
@@ -707,10 +723,7 @@ export default function CheckInsSection() {
         />
       )}
       {showRecorder && (
-        <VideoFrameCapture
-          onFrame={blob => void handleStagedBlob(blob)}
-          onClose={() => setShowRecorder(false)}
-        />
+        <VideoFrameCapture onFrame={blob => void handleStagedBlob(blob)} onClose={() => setShowRecorder(false)} />
       )}
       {lightboxSession && (
         <PhotoLightbox
@@ -722,6 +735,10 @@ export default function CheckInsSection() {
           onSave={handleLightboxSave}
           onDelete={handleLightboxDelete}
           onSavePhoto={handleLightboxSavePhoto}
+          onCompare={lightboxSession.secondary ? undefined : handleLightboxCompare}
+          tags={tags}
+          tagKeyFor={id => { const p = photos.find(x => x.id === id); return p ? tagFor(p).key : undefined }}
+          onCreateTag={async l => (await addCustomTag(l)).key}
           onSwipeDate={lightboxSession.secondary ? undefined : d => void handleSwipeDate(d)}
         />
       )}
@@ -734,7 +751,7 @@ export default function CheckInsSection() {
       {pickingDate && (
         <DatePickerCalendar
           value={(pickingDate === 'A' ? dateA : dateB) || localDateStr()}
-          markedDates={new Set(comparePhotos.map(p => p.date))}
+          markedDates={new Set(visible.map(p => p.date))}
           maxDate={localDateStr()}
           onChange={date => { if (pickingDate === 'A') setDateA(date); else setDateB(date); setPickingDate(null) }}
           onClose={() => setPickingDate(null)}

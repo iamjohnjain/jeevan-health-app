@@ -825,7 +825,7 @@ export async function getSetting<T>(key: string, fallback: T): Promise<T> {
 // cloud so a new device signs straight into the same setup and goals.
 const ACCOUNT_SETTINGS = new Set([
   'onboarding.completed', 'onboarding.goals', 'nutrition-goals', 'nutrition.targets',
-  'metabolism.state', 'reminders.prefs', 'step-goal', 'food-memory',
+  'metabolism.state', 'reminders.prefs', 'step-goal', 'food-memory', 'photo-tags',
 ])
 
 export async function setSetting(key: string, value: unknown): Promise<void> {

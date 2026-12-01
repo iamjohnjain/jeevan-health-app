@@ -710,12 +710,12 @@ function UpNextCard({ onUse, onChoose, refreshKey }: {
   }
   const t = sugg.template
   const lastWhen = sugg.lastDate
-    ? new Date(sugg.lastDate + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+    ? new Date(sugg.lastDate + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
     : null
   return (
     <div className="upnext-card">
       <div className="upnext-top">
-        <span className="upnext-kicker"><Sparkles size={13} /> Suggested Next</span>
+        <span className="upnext-kicker"><Sparkles size={13} /> Suggested Workout</span>
         {t.group && <span className="tmpl-group-badge">{t.group}</span>}
       </div>
       <div className="upnext-name">{t.name}</div>
@@ -723,12 +723,14 @@ function UpNextCard({ onUse, onChoose, refreshKey }: {
         {t.exercises.length} exercise{t.exercises.length !== 1 ? 's' : ''}
         {t.estimatedDurationMin ? ` · ~${t.estimatedDurationMin} min` : ''}
       </div>
-      <p className="upnext-reason">{sugg.reason}{sugg.last && lastWhen ? ` (${lastWhen})` : ''}.</p>
+      {sugg.last && lastWhen
+        ? <p className="upnext-reason">Last workout: <strong>{sugg.last.name}</strong> · {lastWhen}</p>
+        : <p className="upnext-reason">{sugg.reason}.</p>}
       <div className="upnext-actions">
         <button className="upnext-btn upnext-btn--primary" onClick={() => onUse(t)} aria-label={`Start ${t.name}`}>
           <Play size={14} /><span className="upnext-btn-label">{t.name}</span>
         </button>
-        <button className="upnext-btn" onClick={onChoose}>Choose Another</button>
+        <button className="upnext-btn" onClick={onChoose}>Select Template</button>
       </div>
     </div>
   )

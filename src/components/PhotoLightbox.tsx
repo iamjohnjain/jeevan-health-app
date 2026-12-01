@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import type { TouchEvent as ReactTouchEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
-import { X, Pencil, Check, Trash2, Download, Crop } from 'lucide-react'
+import { X, Pencil, Check, Trash2, Download, Crop, Columns2 } from 'lucide-react'
 import { useVerticalPeekSwipe } from '../hooks/useVerticalPeekSwipe'
 import PhotoCropEditor from './PhotoCropEditor'
 import './PhotoLightbox.css'
@@ -19,6 +19,7 @@ export interface LightboxEntry {
 interface EditValues {
   date: string
   weightLbs: string
+  tagKey: string
 }
 
 type Pane = 'primary' | 'secondary'
@@ -231,13 +232,20 @@ function LightboxPane({ photos, initialIndex, pane, selectable, selected, onSele
     simply omits them. */
 export default function PhotoLightbox({
   primary, secondary, primaryInitialIndex = 0, secondaryInitialIndex = 0, onClose, onSave, onDelete, onSavePhoto, onSwipeDate,
+  onCompare, tags, tagKeyFor, onCreateTag,
 }: {
+  /** Opens "compare this photo with another" for the shown photo. */
+  onCompare?: (photoId: string) => void
+  /** Tag options for the Edit form's tag dropdown. */
+  tags?: { key: string; label: string; color: string }[]
+  tagKeyFor?: (photoId: string) => string | undefined
+  onCreateTag?: (label: string) => Promise<string>
   primary: (LightboxEntry | null)[]
   secondary?: (LightboxEntry | null)[]
   primaryInitialIndex?: number
   secondaryInitialIndex?: number
   onClose: () => void
-  onSave?: (pane: Pane, photoId: string, changes: { date: string; weightLbs: number | null }) => Promise<void> | void
+  onSave?: (pane: Pane, photoId: string, changes: { date: string; weightLbs: number | null; tagKey?: string }) => Promise<void> | void
   onDelete?: (pane: Pane, photoId: string) => Promise<void> | void
   onSavePhoto?: (pane: Pane, photoId: string, newDataUrl: string) => Promise<void> | void
   /** Single-photo viewer only (never passed in Compare's side-by-side
@@ -264,13 +272,16 @@ export default function PhotoLightbox({
     setActiveEntries(cur => ({ ...cur, [pane]: entry }))
   }, [])
 
-  const [values, setValues] = useState<EditValues>({ date: '', weightLbs: '' })
+  const [values, setValues] = useState<EditValues>({ date: '', weightLbs: '', tagKey: '' })
+  const [newTag, setNewTag] = useState<string | null>(null)
 
   function openEdit() {
     setValues({
       date: activeEntry?.date ?? '',
       weightLbs: activeEntry?.weightLbs != null ? String(activeEntry.weightLbs) : '',
+      tagKey: (activeEntry?.photoId && tagKeyFor?.(activeEntry.photoId)) || '',
     })
+    setNewTag(null)
     setEditing(true)
   }
 
@@ -279,7 +290,9 @@ export default function PhotoLightbox({
     setSaving(true)
     try {
       const weightLbs = values.weightLbs.trim() ? Number(values.weightLbs) : null
-      await onSave(selectedPane, activeEntry.photoId, { date: values.date, weightLbs: weightLbs != null && !Number.isNaN(weightLbs) ? weightLbs : null })
+      let tagKey = values.tagKey || undefined
+      if (newTag != null && newTag.trim() && onCreateTag) tagKey = await onCreateTag(newTag.trim())
+      await onSave(selectedPane, activeEntry.photoId, { date: values.date, weightLbs: weightLbs != null && !Number.isNaN(weightLbs) ? weightLbs : null, tagKey })
       setEditing(false)
     } finally {
       setSaving(false)
@@ -384,6 +397,26 @@ export default function PhotoLightbox({
 
       {editing ? (
         <div className="lightbox-edit" onClick={e => e.stopPropagation()}>
+          {tags && tags.length > 0 && (
+            <div className="lightbox-edit-row">
+              <label>Tag</label>
+              {newTag == null ? (
+                <div className="lightbox-tag-select" style={{ ['--tag' as string]: tags.find(t => t.key === values.tagKey)?.color ?? 'transparent' }}>
+                  <span className="lightbox-tag-dot" />
+                  <select value={values.tagKey}
+                    onChange={e => { if (e.target.value === '__new') setNewTag(''); else setValues(v => ({ ...v, tagKey: e.target.value })) }}>
+                    {tags.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
+                    <option value="__new">+ Create custom tag…</option>
+                  </select>
+                </div>
+              ) : (
+                <div className="lightbox-tag-new">
+                  <input autoFocus placeholder="New tag name" maxLength={24} value={newTag} onChange={e => setNewTag(e.target.value)} />
+                  <button type="button" onClick={() => setNewTag(null)} aria-label="Cancel new tag"><X size={14} /></button>
+                </div>
+              )}
+            </div>
+          )}
           <div className="lightbox-edit-row">
             <label>Date</label>
             <input
@@ -435,14 +468,19 @@ export default function PhotoLightbox({
                 <Crop size={12} /> Reposition
               </button>
             )}
+            {onCompare && activeEntry?.photoId && (
+              <button className="lightbox-edit-btn lightbox-edit-btn--compare" onClick={() => onCompare(activeEntry.photoId!)}>
+                <Columns2 size={12} /> Compare
+              </button>
+            )}
             {activeEntry && (
-              <button className="lightbox-edit-btn" onClick={() => void handleDownload(activeEntry)}>
-                <Download size={12} /> Download
+              <button className="lightbox-edit-btn lightbox-edit-btn--icon" onClick={() => void handleDownload(activeEntry)} aria-label="Download">
+                <Download size={15} />
               </button>
             )}
             {onDelete && activeEntry?.photoId && (
-              <button className="lightbox-edit-btn lightbox-edit-btn--delete" onClick={() => setConfirmingDelete(true)}>
-                <Trash2 size={12} /> Delete
+              <button className="lightbox-edit-btn lightbox-edit-btn--icon lightbox-edit-btn--delete" onClick={() => setConfirmingDelete(true)} aria-label="Delete">
+                <Trash2 size={15} />
               </button>
             )}
           </div>

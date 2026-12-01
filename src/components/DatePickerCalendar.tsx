@@ -36,6 +36,7 @@ export default function DatePickerCalendar({ value, markedDates, minDate, maxDat
       for a given date. */
   dotBackground?: (date: string) => string | undefined
 }) {
+  const [pressing, setPressing] = useState<string | null>(null)
   const [viewMonth, setViewMonth] = useState(() => {
     const d = new Date(value + 'T12:00:00')
     return new Date(d.getFullYear(), d.getMonth(), 1)
@@ -94,11 +95,13 @@ export default function DatePickerCalendar({ value, markedDates, minDate, maxDat
             {WEEKDAY_LABELS.map((w, i) => <span key={i}>{w}</span>)}
           </div>
 
-          <div className="dp-grid">
+          <div className="dp-grid" onPointerLeave={() => setPressing(null)}>
             {cells.map((cell, i) => {
               if (!cell) return <span key={i} className="dp-cell dp-cell--blank" />
               const isOutOfRange = cell.dateStr > maxDate || (minDate != null && cell.dateStr < minDate)
-              const isSelected = cell.dateStr === value
+              // While a finger is down on another day, that day takes the
+              // highlight; releasing elsewhere (or dragging off) restores it.
+              const isSelected = pressing ? cell.dateStr === pressing : cell.dateStr === value
               const isMarked = markedDates.has(cell.dateStr)
               const isToday = cell.dateStr === realToday
               return (
@@ -106,6 +109,11 @@ export default function DatePickerCalendar({ value, markedDates, minDate, maxDat
                   key={i}
                   className={`dp-cell ${isSelected ? 'dp-cell--selected' : ''} ${isToday && !isSelected ? 'dp-cell--today' : ''}`}
                   disabled={isOutOfRange}
+                  data-no-press-glow
+                  onPointerDown={() => setPressing(cell.dateStr)}
+                  onPointerUp={() => setPressing(null)}
+                  onPointerCancel={() => setPressing(null)}
+                  onPointerLeave={() => setPressing(p => (p === cell.dateStr ? null : p))}
                   onClick={() => pick(cell.dateStr)}
                 >
                   <span className="dp-cell-num">{cell.day}</span>
