@@ -36,6 +36,8 @@ import AnimatedSheet from '../components/motion/AnimatedSheet'
 import WeightGoalEditor from '../components/WeightGoalEditor'
 // logStore removed — water logging retired
 import MetabolismCard from '../components/MetabolismCard'
+import { convertAmount, servingGramsFor } from '../lib/foodUnits'
+import { findMemoryMatch, rememberMeal, imageSignature, type FoodMemory } from '../lib/foodMemory'
 import { milestoneToCelebrate, milestoneMessage } from '../lib/streaks'
 import { getSetting, setSetting } from '../db/index'
 import './NutritionPage.css'
@@ -202,7 +204,10 @@ function QuantityPicker({ num, unit, onNumChange, onUnitChange }: {
   onNumChange: (n: number) => void
   onUnitChange: (u: string) => void
 }) {
-  const numValues = numberValuesFor(unit)
+  // Include the current amount (e.g. 158 g after converting 1 cup of rice)
+  // so the wheel can sit on it instead of snapping to the nearest step.
+  const base = numberValuesFor(unit)
+  const numValues = base.includes(num) ? base : [...base, num].sort((a, b) => a - b)
   return (
     <div className="qty-picker">
       <div className="qty-picker-col">
@@ -227,7 +232,9 @@ function QuantityPicker({ num, unit, onNumChange, onUnitChange }: {
 
 interface AiDraftItem extends ParsedMealItem {
   _key: string
-  source?: 'barcode'
+  source?: 'barcode' | 'memory'
+  /** Grams in "1 serving" of this item (fixed when first seen). */
+  servingG?: number
 }
 
 const CONFIDENCE_LABEL: Record<ParsedMealItem['confidence'], string> = {
@@ -237,7 +244,11 @@ const CONFIDENCE_LABEL: Record<ParsedMealItem['confidence'], string> = {
 }
 
 function draftItemsFrom(items: ParsedMealItem[]): AiDraftItem[] {
-  return items.map((p, i) => ({ ...p, _key: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}` }))
+  return items.map((p, i) => ({
+    ...p,
+    servingG: (p as AiDraftItem).servingG ?? servingGramsFor(p.food, p.qtyNum, p.qtyUnit),
+    _key: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+  }))
 }
 
 /** Applies an edit to one review-card item. A quantity-only change (the
@@ -249,6 +260,12 @@ function draftItemsFrom(items: ParsedMealItem[]): AiDraftItem[] {
     change, since there's no reliable way to convert between arbitrary units
     (a "slice" and a "g" of the same food aren't a fixed ratio). */
 function patchDraftItem(item: AiDraftItem, patch: Partial<AiDraftItem>): AiDraftItem {
+  // Unit change: convert the amount so it's the same food, same nutrition
+  // (1 cup rice → 158 g). Macros are untouched.
+  if (patch.qtyUnit && patch.qtyUnit !== item.qtyUnit && !('qtyNum' in patch)) {
+    const servingG = item.servingG ?? servingGramsFor(item.food, item.qtyNum, item.qtyUnit)
+    return { ...item, ...patch, servingG, qtyNum: convertAmount(item.food, item.qtyNum, item.qtyUnit, patch.qtyUnit, servingG) }
+  }
   if ('qtyNum' in patch && patch.qtyNum != null && item.qtyNum > 0 && !('calories' in patch)) {
     const scale = patch.qtyNum / item.qtyNum
     return {
@@ -305,8 +322,8 @@ function MealReviewCard({ item, onUpdate, onRemove, onRefine }: {
           <X size={14} />
         </button>
       </div>
-      <span className={`ai-confidence ${item.source === 'barcode' ? 'ai-confidence--barcode' : `ai-confidence--${item.confidence}`}`}>
-        {item.source === 'barcode' ? 'Scanned from barcode' : CONFIDENCE_LABEL[item.confidence]}
+      <span className={`ai-confidence ${item.source === 'barcode' || item.source === 'memory' ? 'ai-confidence--barcode' : `ai-confidence--${item.confidence}`}`}>
+        {item.source === 'barcode' ? 'Scanned from barcode' : item.source === 'memory' ? 'Your saved version' : CONFIDENCE_LABEL[item.confidence]}
       </span>
 
       <div className="custom-field custom-field--full">
@@ -460,6 +477,43 @@ function SoftNote({ note, onManual }: { note: string; onManual: () => void }) {
   )
 }
 
+// ─── Food memory (recognise a meal you've logged before) ───────────────────────
+
+const FOOD_MEMORY_KEY = 'food-memory'
+
+interface MemoryState { name: string; when: string; aiItems: AiDraftItem[] }
+
+/** Swap an AI result for the user's own remembered version when it's clearly
+    the same meal. Returns the items to show and, if matched, what to say. */
+async function withMemory(aiItems: AiDraftItem[], sig?: string): Promise<{ items: AiDraftItem[]; matched: MemoryState | null }> {
+  if (aiItems.length === 0 || aiItems.some(i => i.source === 'barcode')) return { items: aiItems, matched: null }
+  const memories = await getSetting<FoodMemory[]>(FOOD_MEMORY_KEY, [])
+  const hit = findMemoryMatch(memories, sig, aiItems.map(i => i.food))
+  if (!hit) return { items: aiItems, matched: null }
+  const items = draftItemsFrom(hit.memory.items.map(m => ({ ...m, confidence: 'high' as const })))
+    .map(i => ({ ...i, source: 'memory' as const }))
+  const when = new Date(hit.memory.lastUsed + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return { items, matched: { name: hit.memory.items.map(i => i.food).join(' + '), when, aiItems } }
+}
+
+async function rememberLogged(items: AiDraftItem[], aiNames: string[], sig?: string) {
+  if (items.length === 0 || items.some(i => i.source === 'barcode')) return
+  const memories = await getSetting<FoodMemory[]>(FOOD_MEMORY_KEY, [])
+  await setSetting(FOOD_MEMORY_KEY, rememberMeal(memories, {
+    sig, aiNames: aiNames.length ? aiNames : items.map(i => i.food), lastUsed: localDateStr(),
+    items: items.map(({ food, qtyNum, qtyUnit, calories, proteinG, carbsG, fatG, servingG }) => ({ food, qtyNum, qtyUnit, calories, proteinG, carbsG, fatG, servingG })),
+  }))
+}
+
+function MemoryBanner({ m, onUndo }: { m: MemoryState; onUndo: () => void }) {
+  return (
+    <div className="ai-memory-banner">
+      <span><strong>Looks like your {m.name}</strong> — filled in from {m.when}. Just adjust the amount for this time.</span>
+      <button type="button" className="ai-describe-back" onClick={onUndo}>Not this — use new estimate</button>
+    </div>
+  )
+}
+
 // ─── Describe tab (free text / voice) ──────────────────────────────────────────
 
 function AiMealTab({ onLogged, onFallbackToManual }: {
@@ -476,8 +530,14 @@ function AiMealTab({ onLogged, onFallbackToManual }: {
     t => setDescription(d => (d ? `${d} ${t}` : t))
   )
 
+  const [memory, setMemory] = useState<MemoryState | null>(null)
+  const aiNamesRef = useRef<string[]>([])
   function applyResult(result: MealParseResult) {
     setItems(prev => (result.items.length > 0 ? draftItemsFrom(result.items) : prev))
+    if (result.items.length > 0) {
+      aiNamesRef.current = result.items.map(i => i.food)
+      void withMemory(draftItemsFrom(result.items)).then(r => { if (r.matched) { setItems(r.items); setMemory(r.matched) } else setMemory(null) })
+    }
     setClarification(result.clarification ?? null)
     // A genuinely-empty result (model found no food, no note set) must still
     // show *something* — otherwise the UI silently reverts to the input
@@ -572,13 +632,14 @@ function AiMealTab({ onLogged, onFallbackToManual }: {
         <p className="ai-review-empty">Everything was removed. <button className="ai-describe-back" onClick={reset}>Start Over</button></p>
       ) : (
         <>
+          {memory && <MemoryBanner m={memory} onUndo={() => { setItems(memory.aiItems); setMemory(null) }} />}
           <MealReviewList items={items} onUpdate={updateItem} onRemove={removeItem} onRefine={refineItem} />
           <div className="ai-review-actions">
             <button className="ai-describe-back" onClick={reset}>Start Over</button>
-            <button className="add-modal-save" onClick={() => onLogged(items.map(it => ({
+            <button className="add-modal-save" onClick={() => { void rememberLogged(items, aiNamesRef.current, undefined); onLogged(items.map(it => ({
               food: it.food, calories: it.calories, proteinG: it.proteinG, carbsG: it.carbsG, fatG: it.fatG,
               quantity: `${it.qtyNum} ${it.qtyUnit}`,
-            })))}>
+            }))) }}>
               <Check size={15} /> Log {items.length} {items.length === 1 ? 'Item' : 'Items'}
             </button>
           </div>
@@ -612,8 +673,15 @@ function PhotoMealTab({ onLogged, onFallbackToManual, autoOpen }: {
     }
   }, [autoOpen])
 
+  const [memory, setMemory] = useState<MemoryState | null>(null)
+  const sigRef = useRef<string | undefined>(undefined)
+  const aiNamesRef = useRef<string[]>([])
   function applyResult(result: MealParseResult) {
     setItems(prev => (result.items.length > 0 ? draftItemsFrom(result.items) : prev))
+    if (result.items.length > 0) {
+      aiNamesRef.current = result.items.map(i => i.food)
+      void withMemory(draftItemsFrom(result.items), sigRef.current).then(r => { if (r.matched) { setItems(r.items); setMemory(r.matched) } else setMemory(null) })
+    }
     setClarification(result.clarification ?? null)
     // Same reasoning as the Describe tab: a genuinely-empty result with no
     // note must still show something, not silently revert to "Take a Photo."
@@ -649,6 +717,7 @@ function PhotoMealTab({ onLogged, onFallbackToManual, autoOpen }: {
 
     // 2. Vision AI — compress first to keep the payload small and the round-trip fast.
     setStatus('analyzing')
+    sigRef.current = await imageSignature(blob)
     try {
       const dataUrl = await compressImageToDataUrl(blob)
       setImageDataUrl(dataUrl)
@@ -684,6 +753,7 @@ function PhotoMealTab({ onLogged, onFallbackToManual, autoOpen }: {
   }
   function reset() {
     setStatus('idle'); setItems([]); setClarification(null); setNote('')
+    setMemory(null); sigRef.current = undefined
     setImageDataUrl(null)
     setPreviewUrl(prev => { if (prev) URL.revokeObjectURL(prev); return null })
   }
@@ -731,13 +801,14 @@ function PhotoMealTab({ onLogged, onFallbackToManual, autoOpen }: {
         <p className="ai-review-empty">Everything was removed. <button className="ai-describe-back" onClick={reset}>Start Over</button></p>
       ) : (
         <>
+          {memory && <MemoryBanner m={memory} onUndo={() => { setItems(memory.aiItems); setMemory(null) }} />}
           <MealReviewList items={items} onUpdate={updateItem} onRemove={removeItem} onRefine={refineItem} />
           <div className="ai-review-actions">
             <button className="ai-describe-back" onClick={() => { reset(); setShowCamera(true) }}>Retake</button>
-            <button className="add-modal-save" onClick={() => onLogged(items.map(it => ({
+            <button className="add-modal-save" onClick={() => { void rememberLogged(items, aiNamesRef.current, sigRef.current); onLogged(items.map(it => ({
               food: it.food, calories: it.calories, proteinG: it.proteinG, carbsG: it.carbsG, fatG: it.fatG,
               quantity: `${it.qtyNum} ${it.qtyUnit}`,
-            })))}>
+            }))) }}>
               <Check size={15} /> Log {items.length} {items.length === 1 ? 'Item' : 'Items'}
             </button>
           </div>
@@ -778,7 +849,7 @@ function QuickLogTab({ onLogged }: {
       </div>
       <div className="custom-field custom-field--full">
         <label>Quantity</label>
-        <QuantityPicker num={qtyNum} unit={qtyUnit} onNumChange={setQtyNum} onUnitChange={setQtyUnit} />
+        <QuantityPicker num={qtyNum} unit={qtyUnit} onNumChange={setQtyNum} onUnitChange={u => { setQtyNum(n => convertAmount(food, n, qtyUnit, u)); setQtyUnit(u) }} />
       </div>
       <div className="custom-fields-row">
         <div className="custom-field">
@@ -861,6 +932,15 @@ function EntryModal({ date, mealIds, mealLabels, existing, defaultMealId, onClos
   const initialQty = parseQuantity(existing?.quantity)
   const [qtyNum,   setQtyNum]   = useState(initialQty.num)
   const [qtyUnit,  setQtyUnit]  = useState(initialQty.unit)
+  const servingGRef = useRef<number | null>(null)
+  // Unit change converts the amount (same food, same nutrition).
+  function handleQtyUnitChange(u: string) {
+    if (u === qtyUnit) return
+    const name = food || ''
+    if (servingGRef.current == null) servingGRef.current = servingGramsFor(name, qtyNum, qtyUnit)
+    setQtyNum(convertAmount(name, qtyNum, qtyUnit, u, servingGRef.current))
+    setQtyUnit(u)
+  }
   const [saving,   setSaving]   = useState(false)
   const [search,   setSearch]   = useState('')
   const [customFoods, setCustomFoods] = useState<CustomFood[]>([])
@@ -876,6 +956,7 @@ function EntryModal({ date, mealIds, mealLabels, existing, defaultMealId, onClos
     setFat(q.fatG != null ? String(q.fatG) : '')
     const parsed = parseQuantity(q.quantity)
     setQtyNum(parsed.num); setQtyUnit(parsed.unit)
+    servingGRef.current = null
     setTab('custom')
   }
 
@@ -1085,7 +1166,7 @@ function EntryModal({ date, mealIds, mealLabels, existing, defaultMealId, onClos
               </div>
               <div className="custom-field custom-field--full">
                 <label>Quantity</label>
-                <QuantityPicker num={qtyNum} unit={qtyUnit} onNumChange={handleQtyNumChange} onUnitChange={setQtyUnit} />
+                <QuantityPicker num={qtyNum} unit={qtyUnit} onNumChange={handleQtyNumChange} onUnitChange={handleQtyUnitChange} />
               </div>
             </div>
           )}
