@@ -1546,7 +1546,7 @@ export default function NutritionPage() {
       }} />}
 
       {/* Summary ring + macro bars — tap to edit goals directly */}
-      <div className="nutrition-summary" role="button" tabIndex={0}
+      <div className="nutrition-summary" role="button" tabIndex={0} data-press-plain
         onClick={() => setShowGoalModal(true)}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') setShowGoalModal(true) }}>
         <div className={`calorie-ring-wrap ${calRingGlowing ? 'calorie-ring-wrap--glow' : ''}`}>

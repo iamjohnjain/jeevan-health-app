@@ -960,3 +960,14 @@
   -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
 }
 .ai-memory-banner .ai-describe-back { align-self: flex-start; padding: 0; font-size: 13px; }
+
+/* Summary card press: the calorie ring and its numbers stay still (no glow);
+   only the Protein / Carbs / Fat lines light up. */
+.nutrition-summary[data-press-plain]:active .macro-bar-header,
+.nutrition-summary[data-press-plain]:active .macro-bar-header * {
+  text-shadow: 0 0 10px var(--press-glow) !important;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nutrition-summary[data-press-plain]:active .macro-bar-header * { color: #fff !important; }
+}
+:root[data-theme="dark"] .nutrition-summary[data-press-plain]:active .macro-bar-header * { color: #fff !important; }

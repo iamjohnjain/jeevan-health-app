@@ -11,6 +11,6 @@ describe('photo tags', () => {
   it('filters by tag key', () => {
     expect(matchesTag({ pose: 'custom', customLabel: 'Vacuum' }, 'custom:vacuum')).toBe(true)
     expect(matchesTag({ pose: 'front' }, 'back')).toBe(false)
-    expect(tagFor({ pose: 'flexed' }).color).toBe('#B472F2')
+    expect(tagFor({ pose: 'flexed' }).color).toBe('#5B7FFF')
   })
 })

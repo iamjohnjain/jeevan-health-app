@@ -340,9 +340,11 @@ function VideoFrameCapture({ onFrame, onClose }: { onFrame: (blob: Blob) => void
 }
 
 /** Tag chips with colour dots, plus a "+" chip to create a custom tag. */
-function TagChips({ tags, selectedKey, onSelect, onAdd, includeAll }: {
+function TagChips({ tags, selectedKey, selectedKeys, onSelect, onAdd, includeAll }: {
   tags: PhotoTag[]
-  selectedKey: string | null
+  selectedKey?: string | null
+  /** Multi-select: every key listed is lit. */
+  selectedKeys?: string[]
   onSelect: (tag: PhotoTag | 'all') => void
   onAdd: (label: string) => void
   includeAll?: boolean
@@ -360,7 +362,7 @@ function TagChips({ tags, selectedKey, onSelect, onAdd, includeAll }: {
         <button type="button" className={`pci-tag ${selectedKey === 'all' ? 'pci-tag--active' : ''}`} onClick={() => onSelect('all')}>All</button>
       )}
       {tags.map(t => (
-        <button key={t.key} type="button" className={`pci-tag ${selectedKey === t.key ? 'pci-tag--active' : ''}`}
+        <button key={t.key} type="button" className={`pci-tag ${selectedKey === t.key || selectedKeys?.includes(t.key) ? 'pci-tag--active' : ''}`}
           style={{ ['--tag' as string]: t.color }} onClick={() => onSelect(t)}>
           <span className="pci-tag-dot" />{t.label}
         </button>
@@ -413,7 +415,9 @@ export default function CheckInsSection() {
   const [sessionSavedCount, setSessionSavedCount] = useState(0)
   const [customLabels, setCustomLabels] = useState<string[]>([])
   const [photos, setPhotos] = useState<ProgressPhoto[]>([])
-  const [filterKey, setFilterKey] = useState<string>('all')
+  const [filterKeys, setFilterKeys] = useState<string[]>([])
+  const toggleKey = (list: string[], k: string) => (list.includes(k) ? list.filter(x => x !== k) : [...list, k])
+  const matchesAny = (p: ProgressPhoto, keys: string[]) => keys.length === 0 || keys.some(k => matchesTag(p, k))
 
   // Compare (date vs date) — opened by the Compare action
   const [comparing, setComparing] = useState(false)
@@ -424,7 +428,7 @@ export default function CheckInsSection() {
 
   // Photo-to-photo compare picker (from the viewer's Compare button)
   const [pairBase, setPairBase] = useState<ProgressPhoto | null>(null)
-  const [pairFilter, setPairFilter] = useState<string>('all')
+  const [pairFilter, setPairFilter] = useState<string[]>([])
   const [pairShown, setPairShown] = useState<[ProgressPhoto, ProgressPhoto] | null>(null)
 
   const [lightboxSession, setLightboxSession] = useState<LightboxSession | null>(null)
@@ -454,7 +458,7 @@ export default function CheckInsSection() {
   }
 
   const dateFilterOn = comparing && (!!dateA || !!dateB)
-  const visible = photos.filter(p => matchesTag(p, filterKey) && (!dateFilterOn || p.date === dateA || p.date === dateB))
+  const visible = photos.filter(p => matchesAny(p, filterKeys) && (!dateFilterOn || p.date === dateA || p.date === dateB))
 
   useEffect(() => {
     if (!dateA || !dateB) { setProgression(null); return }
@@ -539,7 +543,7 @@ export default function CheckInsSection() {
     const base = photos.find(p => p.id === photoId)
     if (!base) return
     setLightboxSession(null)
-    setPairFilter('all')
+    setPairFilter([])
     setPairBase(base)
   }
 
@@ -643,21 +647,20 @@ export default function CheckInsSection() {
                 : ` — ${progression.weightDeltaLbs > 0 ? '+' : ''}${progression.weightDeltaLbs} lbs`)}
             </div>
           )}
-          {(dateA || dateB) && <p className="pci-compare-hint">Showing only these dates below{filterKey !== 'all' ? ` · ${tagByKey(filterKey)?.label ?? ''}` : ''}.</p>}
+          {(dateA || dateB) && <p className="pci-compare-hint">Showing only these dates below{filterKeys.length ? ` · ${filterKeys.map(k => tagByKey(k)?.label).filter(Boolean).join(', ')}` : ''}.</p>}
         </div>
       )}
 
       <div className="pci-history">
         <div className="pci-history-head">
           <div className="pci-history-title">Your Check-Ins</div>
-          <span className="pci-history-count">{visible.length}</span>
         </div>
-        <TagChips tags={tags} selectedKey={filterKey}
-          onSelect={t => t !== 'all' && setFilterKey(k => (k === t.key ? 'all' : t.key))}
+        <TagChips tags={tags} selectedKeys={filterKeys}
+          onSelect={t => t !== 'all' && setFilterKeys(ks => toggleKey(ks, t.key))}
           onAdd={l => void addCustomTag(l)} />
         <div className="pci-grid">
           {visible.length === 0 ? (
-            <div className="pci-empty">No check-ins yet{filterKey !== 'all' ? ' with this tag' : ''}.</div>
+            <div className="pci-empty">No check-ins yet{filterKeys.length ? ' with these tags' : ''}.</div>
           ) : visible.map(p => (
             <div key={p.id} className="pci-grid-item" onClick={() => void openGridLightbox(p, visible)}>
               <div className="pci-grid-img">
@@ -685,17 +688,17 @@ export default function CheckInsSection() {
                 <span className="pci-pair-hint">Tap another photo to see them side by side.</span>
               </div>
             </div>
-            <TagChips tags={tags} selectedKey={pairFilter}
-              onSelect={t => t !== 'all' && setPairFilter(k => (k === t.key ? 'all' : t.key))} onAdd={l => void addCustomTag(l)} />
+            <TagChips tags={tags} selectedKeys={pairFilter}
+              onSelect={t => t !== 'all' && setPairFilter(ks => toggleKey(ks, t.key))} onAdd={l => void addCustomTag(l)} />
             <div className="pci-grid pci-pair-grid">
-              {photos.filter(p => p.id !== pairBase.id && matchesTag(p, pairFilter)).map(p => (
+              {photos.filter(p => p.id !== pairBase.id && matchesAny(p, pairFilter)).map(p => (
                 <div key={p.id} className="pci-grid-item" onClick={() => void pickPairPhoto(p)}>
                   <div className="pci-grid-img"><img src={p.photoDataUrl} alt="" /><PhotoTagBadge photo={p} /></div>
                   <span>{formatFullDate(p.date)}</span>
                 </div>
               ))}
-              {photos.filter(p => p.id !== pairBase.id && matchesTag(p, pairFilter)).length === 0 && (
-                <div className="pci-empty">No other photos{pairFilter !== 'all' ? ' with this tag' : ''}.</div>
+              {photos.filter(p => p.id !== pairBase.id && matchesAny(p, pairFilter)).length === 0 && (
+                <div className="pci-empty">No other photos{pairFilter.length ? ' with these tags' : ''}.</div>
               )}
             </div>
           </div>
