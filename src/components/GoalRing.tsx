@@ -418,20 +418,21 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
   // Only when there's a goal to measure against — with no start/goal the
   // sliver is just a glowing blob that means nothing.
   const hasGoal = goalVal != null && startVal != null
-  const displayPct = hasData && hasGoal ? Math.max(pct, 4) : pct
+  // Head start: the drawn arc starts a third full and real progress fills the
+  // rest, so the gradient is always visible and a fresh day/goal never looks
+  // like zero. The % TEXT always shows true progress.
+  const HEAD_START = 30
+  const headStart = (p: number) => HEAD_START + p * (100 - HEAD_START) / 100
+  const displayPct = hasGoal ? headStart(pct) : 0
   const strokeOffset = C - (displayPct / 100) * C
 
   // Inner (steps) ring geometry + arc-end icon positions
-  const R2 = 64
+  // Inner ring sits flush inside the outer one (outer 14px band spans
+  // r 81–95; inner 13px band spans r 67.5–80.5), split by a hairline.
+  const R2 = 74
   const C2 = 2 * Math.PI * R2
-  const stepsDisplayPct = stepsToday ? Math.max(stepsPct, 4) : 0
+  const stepsDisplayPct = headStart(stepsPct)
   const stepsOffset = C2 - (stepsDisplayPct / 100) * C2
-  const endPoint = (r: number, p: number) => {
-    const a = (p / 100) * 2 * Math.PI - Math.PI / 2
-    return { x: 104 + r * Math.cos(a), y: 104 + r * Math.sin(a) }
-  }
-  const wEnd = endPoint(R, displayPct)
-  const sEnd = endPoint(R2, stepsDisplayPct)
 
   const changeColor = change != null
     ? (cfg.higherIsBetter ? (change > 0 ? 'var(--green)' : 'var(--accent)') : (change < 0 ? 'var(--green)' : 'var(--accent)'))
@@ -460,9 +461,17 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                 {/* Shared across every goal type — the same brand gradient as
                     the Start/Share buttons, instead of a different flat hue
                     per metric (blue for weight, green for steps, etc.). */}
-                <linearGradient id="gr-ring-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                {/* Outer (weight) = warm half of the brand gradient,
+                    inner (steps) = cool half — together they read as the
+                    full app gradient. */}
+                <linearGradient id="gr-ring-warm" x1="0%" y1="0%" x2="0%" y2="100%">
                   <stop offset="0%" stopColor="#FB8A4C" />
-                  <stop offset="50%" stopColor="#A66BF5" />
+                  <stop offset="55%" stopColor="#F47C86" />
+                  <stop offset="100%" stopColor="#E06FB8" />
+                </linearGradient>
+                <linearGradient id="gr-ring-cool" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#A66BF5" />
+                  <stop offset="55%" stopColor="#7C75FA" />
                   <stop offset="100%" stopColor="#5B7FFF" />
                 </linearGradient>
               </defs>
@@ -471,35 +480,23 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                 style={{ stroke: 'var(--ring-track)' }} strokeWidth="14" />
               {/* Progress arc */}
               <circle cx="104" cy="104" r={R} fill="none"
-                stroke="url(#gr-ring-gradient)" strokeWidth="14" strokeLinecap="round"
+                stroke="url(#gr-ring-warm)" strokeWidth="14" strokeLinecap="round"
                 strokeDasharray={`${C} ${C}`}
                 strokeDashoffset={animated ? strokeOffset : C}
                 transform="rotate(-90 104 104)"
-                filter={`url(#gr-glow-${goalType})`}
                 style={{ transition: 'stroke-dashoffset 1.3s cubic-bezier(0.4,0,0.2,1)' }}
               />
               {/* Inner ring: today's steps */}
-              <circle cx="104" cy="104" r={R2} fill="none" style={{ stroke: 'var(--ring-track)' }} strokeWidth="10" />
+              <circle cx="104" cy="104" r={R2} fill="none" style={{ stroke: 'var(--ring-track)' }} strokeWidth="13" />
               <circle cx="104" cy="104" r={R2} fill="none"
-                stroke="url(#gr-ring-gradient)" strokeWidth="10" strokeLinecap="round"
+                stroke="url(#gr-ring-cool)" strokeWidth="13" strokeLinecap="round"
                 strokeDasharray={`${C2} ${C2}`}
                 strokeDashoffset={animated ? stepsOffset : C2}
-                transform="rotate(-90 104 104)" opacity="0.85"
+                transform="rotate(-90 104 104)"
                 style={{ transition: 'stroke-dashoffset 1.3s cubic-bezier(0.4,0,0.2,1) .15s' }}
               />
-              {/* Icons riding the end of each arc */}
-              {animated && hasData && hasGoal && (
-                <g className="goal-ring-end-icon">
-                  <circle cx={wEnd.x} cy={wEnd.y} r="11" fill="#fff" />
-                  <Scale x={wEnd.x - 7} y={wEnd.y - 7} width={14} height={14} color="#6B4FE0" strokeWidth={2.4} />
-                </g>
-              )}
-              {animated && stepsToday != null && stepsToday > 0 && (
-                <g className="goal-ring-end-icon">
-                  <circle cx={sEnd.x} cy={sEnd.y} r="9" fill="#fff" />
-                  <Footprints x={sEnd.x - 6} y={sEnd.y - 6} width={12} height={12} color="#6B4FE0" strokeWidth={2.4} />
-                </g>
-              )}
+              {/* Hairline between the two bands */}
+              <circle cx="104" cy="104" r="80.75" fill="none" style={{ stroke: 'var(--bg-card)' }} strokeWidth="1" opacity="0.9" />
               {/* Center: value */}
               {hasData ? (
                 <>
@@ -530,8 +527,8 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
             </svg>
 
             <div className="goal-ring-legend">
-              <span><Scale size={12} /> Weight</span>
-              <span><Footprints size={12} /> {stepsToday != null ? `${Math.round(stepsToday).toLocaleString()} / ${stepGoal.toLocaleString()} steps` : 'Steps'}</span>
+              <span><i className="goal-ring-key goal-ring-key--warm"><Scale size={11} /></i> Weight</span>
+              <span><i className="goal-ring-key goal-ring-key--cool"><Footprints size={11} /></i> {stepsToday != null ? `${Math.round(stepsToday).toLocaleString()} / ${stepGoal.toLocaleString()} steps` : 'Steps'}</span>
             </div>
 
             {neverWeighed && (
@@ -627,7 +624,7 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
               {!(goalType === 'weight' && editingGoal) && (
                 <>
                   <div className="goal-ring-steps-head">
-                    <span className="goal-ring-steps-icon"><Scale size={16} /></span>
+                    <span className="goal-ring-steps-icon goal-ring-key--warm"><Scale size={16} /></span>
                     <span className="goal-ring-steps-title">Weight Goal</span>
                   </div>
                   <div className="goal-ring-modal-pct">
@@ -747,7 +744,7 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
               {!editingGoal && (
                 <div className="goal-ring-steps-block">
                   <div className="goal-ring-steps-head">
-                    <span className="goal-ring-steps-icon"><Footprints size={16} /></span>
+                    <span className="goal-ring-steps-icon goal-ring-key--cool"><Footprints size={16} /></span>
                     <span className="goal-ring-steps-title">Daily Steps</span>
                     <span className="goal-ring-steps-pct">{Math.round(stepsPct)}%</span>
                   </div>
