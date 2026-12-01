@@ -441,7 +441,7 @@
 .jset-card button.jset-row:active,
 .jset-card--rows .sync-row:active { transform: none; background: var(--bg-card-hover); }
 .jset-card button.jset-row:active::after,
-.jset-card--rows .sync-row:active::after { inset: 0 !important; padding: 2px; }
+.jset-card--rows .sync-row:active::after { inset: 0 !important; padding: 2px; border-radius: 0; }
 .jset-card > button.jset-row:first-child:active::after { border-top-left-radius: 20px !important; border-top-right-radius: 20px !important; }
 .jset-card > button.jset-row:last-child:active::after { border-bottom-left-radius: 20px !important; border-bottom-right-radius: 20px !important; }
 .jset-row-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }

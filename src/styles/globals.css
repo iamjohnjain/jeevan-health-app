@@ -412,7 +412,9 @@ button:not(:disabled):not([data-no-press-glow]):active::after,
   position: absolute;
   inset: -2px;
   padding: 2px;
-  border-radius: inherit;
+  /* button radius + 2px (set on press by lib/pressRing.ts) so the ring
+     stays concentric — plain `inherit` leaves gaps at rounded corners. */
+  border-radius: var(--press-r, inherit);
   background: var(--gradient-brand-wide);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;

@@ -38,7 +38,8 @@
    visible without touching the overflow this card actually needs. */
 .goal-ring-card[role="button"]:active::after {
   inset: 0;
-  padding: 1.5px;
+  padding: 2px;
+  border-radius: inherit; /* drawn inside the edge, so same radius */
 }
 
 .goal-ring-card:hover {

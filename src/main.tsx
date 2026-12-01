@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import { AppProvider } from './context/AppContext'
 import { ThemeProvider } from './context/ThemeContext'
 import App from './App'
+import { installPressRing } from './lib/pressRing'
+
+installPressRing()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
