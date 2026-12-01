@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   History, Download as DownloadIcon, Upload,
   FlaskConical, Database, ShieldCheck, Trash2,
-  Cloud, LogOut, User, Heart, ChevronLeft, Activity,
+  Cloud, LogOut, User, Heart, ChevronLeft, Activity, FileSpreadsheet,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
@@ -13,6 +13,8 @@ import { clearImportedMetrics, getHealthDiagnostics } from '../db/healthStore'
 import type { HealthDiagnosticEntry } from '../db/healthStore'
 import { isInsideNativeApp } from '../layout/BottomNav'
 import { JSection, JRow } from './Settings'
+import { buildCsvExport, deliverFiles } from '../lib/csvExport'
+import { localDateStr } from '../data/config'
 import './Settings.css'
 
 /** Everything sync/data/storage-related, split out of the main Settings
@@ -35,6 +37,28 @@ export default function DataSyncSettings() {
       getHealthDiagnostics().then(setHealthDiag).catch(() => {})
     }
   }, [showHealthDiag, healthDiag])
+
+  const [exporting, setExporting] = useState(false)
+  async function handleCsvExport() {
+    setExporting(true)
+    try {
+      const files = await buildCsvExport(localDateStr())
+      if (files.length === 0) {
+        setExportNote('Nothing to export yet — log a meal, weight or workout first.')
+      } else {
+        const how = deliverFiles(files)
+        const rows = files.reduce((n, f) => n + f.rows, 0)
+        setExportNote(how === 'native'
+          ? `${files.length} CSV files ready (${rows.toLocaleString()} rows) — choose Save to Files, AirDrop or Mail.`
+          : `Downloaded ${files.length} CSV files (${rows.toLocaleString()} rows).`)
+      }
+    } catch {
+      setExportNote('Export failed — please try again.')
+    } finally {
+      setExporting(false)
+      setTimeout(() => setExportNote(''), 6000)
+    }
+  }
 
   async function handleSignOut() {
     setSigningOut(true)
@@ -112,6 +136,9 @@ export default function DataSyncSettings() {
           <ShieldCheck size={16} />
           <span>Your data lives on this device. Export a backup before switching phones or browsers.</span>
         </div>
+        <JRow icon={FileSpreadsheet} label={exporting ? 'Preparing CSV…' : 'Export to CSV'}
+          desc="Meals, weight, workouts (every set), daily summary and Apple Health — opens in Excel, Numbers or Sheets"
+          onClick={exporting ? undefined : handleCsvExport} />
         <JRow icon={DownloadIcon} label="Export Backup" desc="Save all your data as a JSON file" onClick={() => navigate('/settings/backup')} />
         <JRow icon={Upload} label="Restore From Backup" desc="Bring back a JSON backup you exported" onClick={() => navigate('/settings/backup')} />
       </JSection>

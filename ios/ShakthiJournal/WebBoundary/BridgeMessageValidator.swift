@@ -34,6 +34,28 @@ enum BridgeMessageValidator {
         /// A rendered image (e.g. the Weekly Wrap card) to hand to the iOS
         /// share sheet — the web view can't save or share files itself.
         case shareImage(data: Data, filename: String)
+        /// Exported data files (CSV) for the share sheet — Files, AirDrop, Mail.
+        case shareFiles([SharedFile])
+    }
+
+    struct SharedFile: Equatable {
+        let data: Data
+        let filename: String
+    }
+
+    static let maxShareFiles = 10
+    static let maxShareFilesTotalBytes = 20 * 1024 * 1024
+    private static let allowedFileTypes: [String: String] = [
+        "text/csv": "csv", "application/json": "json", "text/plain": "txt",
+    ]
+
+    /// Letters, digits, space, - _ . only; no path components; forced extension.
+    static func safeFilename(_ raw: String?, ext: String) -> String {
+        let base = (raw ?? "Jeevan").filter { $0.isLetter || $0.isNumber || " -_.".contains($0) }
+        var name = String(base.prefix(80)).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        if name.isEmpty { name = "Jeevan" }
+        if !name.lowercased().hasSuffix("." + ext) { name += "." + ext }
+        return name
     }
 
     /// Ceiling for a shared image, decoded. A 2x Weekly Wrap PNG is well
@@ -94,6 +116,22 @@ enum BridgeMessageValidator {
             let raw = (dict["filename"] as? String) ?? "Jeevan.png"
             let safe = String(raw.filter { $0.isLetter || $0.isNumber || " -_.".contains($0) }.prefix(80))
             return .shareImage(data: data, filename: safe.isEmpty ? "Jeevan.png" : safe)
+
+        case "shareFiles":
+            guard let list = dict["files"] as? [[String: Any]], !list.isEmpty, list.count <= maxShareFiles else { return nil }
+            var files: [SharedFile] = []
+            var total = 0
+            for item in list {
+                guard let mime = item["mimeType"] as? String, let ext = allowedFileTypes[mime],
+                      let b64 = item["base64"] as? String,
+                      b64.utf8.count <= maxShareFilesTotalBytes * 4 / 3 + 64,
+                      let data = Data(base64Encoded: b64), !data.isEmpty
+                else { return nil }
+                total += data.count
+                guard total <= maxShareFilesTotalBytes else { return nil }
+                files.append(SharedFile(data: data, filename: safeFilename(item["filename"] as? String, ext: ext)))
+            }
+            return .shareFiles(files)
 
         default:
             // Unknown message type — never forwarded to MainTabView.

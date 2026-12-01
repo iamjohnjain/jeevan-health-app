@@ -557,6 +557,10 @@ struct WebAppView: UIViewRepresentable {
                 DispatchQueue.main.async { [weak self] in
                     self?.presentShareSheet(imageData: data, filename: filename)
                 }
+            case .shareFiles(let files):
+                DispatchQueue.main.async { [weak self] in
+                    self?.presentShareSheet(files: files)
+                }
             }
         }
 
@@ -580,6 +584,26 @@ struct WebAppView: UIViewRepresentable {
             let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
             sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: url) }
             // iPad needs an anchor; center of the web view.
+            sheet.popoverPresentationController?.sourceView = wv
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: wv.bounds.midX, y: wv.bounds.midY, width: 0, height: 0)
+            top.present(sheet, animated: true)
+        }
+
+        /// Share sheet for exported data files (e.g. CSVs). Written to a fresh
+        /// temp folder so names never collide; removed when the sheet closes.
+        private func presentShareSheet(files: [BridgeMessageValidator.SharedFile]) {
+            guard let wv = webView, isActive,
+                  var top = wv.window?.rootViewController else { return }
+            while let presented = top.presentedViewController { top = presented }
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("JeevanExport-\(UUID().uuidString)", isDirectory: true)
+            guard (try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)) != nil else { return }
+            let urls: [URL] = files.compactMap { f in
+                let url = dir.appendingPathComponent(f.filename)
+                return (try? f.data.write(to: url, options: .atomic)) != nil ? url : nil
+            }
+            guard !urls.isEmpty else { return }
+            let sheet = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+            sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: dir) }
             sheet.popoverPresentationController?.sourceView = wv
             sheet.popoverPresentationController?.sourceRect = CGRect(x: wv.bounds.midX, y: wv.bounds.midY, width: 0, height: 0)
             top.present(sheet, animated: true)
