@@ -105,7 +105,7 @@ export async function buildCsvExport(today: string): Promise<CsvFile[]> {
   if (ms.calibration) {
     const c = ms.calibration
     files.push({ filename: `Jeevan Metabolism ${stamp}.csv`, rows: 1, content: toCsv(
-      ['Measured on', 'Measured burn (kcal/day)', 'Equation estimate (kcal/day)', 'Avg intake (kcal/day)', 'Weight trend (lb/week)', 'Days logged', 'Weigh-ins', 'Confidence'],
+      ['Measured on', 'Measured burn (cal/day)', 'Equation estimate (cal/day)', 'Avg intake (cal/day)', 'Weight trend (lb/week)', 'Days logged', 'Weigh-ins', 'Confidence'],
       [[c.measuredAt, c.tdee, c.equationTdee, c.avgIntake, c.trendLbsPerWeek, c.loggedDays, c.weighIns, c.confidence]]) })
   }
   return files.filter(f => f.rows > 0)

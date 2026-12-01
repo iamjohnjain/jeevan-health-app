@@ -364,8 +364,8 @@ function nutritionInsights(input: EngineInput): HealthInsight[] {
         severity: 'info',
         confidence: 'medium',
         emoji: '🍽️',
-        title: `${Math.round(calRemaining)} kcal remaining — intentional or worth catching up`,
-        observation: `At ${Math.round(caloriesIn)} kcal of your ${caloriesGoal} kcal goal after ${hourOfDay > 12 ? hourOfDay - 12 : hourOfDay}${hourOfDay >= 12 ? 'pm' : 'am'}.`,
+        title: `${Math.round(calRemaining)} cal remaining — intentional or worth catching up`,
+        observation: `At ${Math.round(caloriesIn)} cal of your ${caloriesGoal} cal goal after ${hourOfDay > 12 ? hourOfDay - 12 : hourOfDay}${hourOfDay >= 12 ? 'pm' : 'am'}.`,
         whyItMatters: 'If cutting, a calorie deficit is the goal. If maintaining or building, consistent under-eating signals the body to slow metabolism and can reduce training performance.',
         action: 'If this is intentional (cutting day), no action needed. If not, a protein-focused meal now protects muscle.',
         dataSources: ['Nutrition Log'],
@@ -398,7 +398,7 @@ function activityInsights(input: EngineInput): HealthInsight[] {
       emoji: '🚶',
       title: `Steps are low — ${steps.toLocaleString()} of ${STEPS_GOAL.toLocaleString()} goal`,
       observation: `${steps.toLocaleString()} steps logged, ${remaining.toLocaleString()} remaining.`,
-      whyItMatters: 'NEAT (non-exercise movement) contributes significantly to total daily energy burn. A 3,000-step shortfall equals roughly 150 kcal of foregone burn.',
+      whyItMatters: 'NEAT (non-exercise movement) contributes significantly to total daily energy burn. A 3,000-step shortfall equals roughly 150 cal of foregone burn.',
       action: 'A 25-minute walk after dinner adds ~2,500 steps and supports better blood sugar regulation and sleep quality.',
       dataSources: ['Apple Health'],
     })
@@ -645,9 +645,9 @@ function weightInsights(input: EngineInput): HealthInsight[] {
     // Plateau
     if (trend.direction === 'flat' && weightHistory.length >= 7) {
       const goalAdvice = isFatLoss
-        ? 'If cutting: reduce intake by 100–150 kcal/day or add 20 minutes of cardio twice a week.'
+        ? 'If cutting: reduce intake by 100–150 cal/day or add 20 minutes of cardio twice a week.'
         : isMuscleGain
-          ? 'If bulking: slightly increase daily calories (100–200 kcal). Progress at goal weight should feel slow.'
+          ? 'If bulking: slightly increase daily calories (100–200 cal). Progress at goal weight should feel slow.'
           : 'If maintaining: this is exactly right. If you had a different goal, revisit your calorie targets.'
       results.push({
         id: 'weight-plateau',

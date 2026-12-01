@@ -12,12 +12,12 @@
   gap: 12px;
   padding: 12px 14px 12px 12px;
   border-radius: 20px;
-  /* Rainbow hairline border, card fill — the app's signature treatment */
-  border: 1.5px solid transparent;
-  background:
-    linear-gradient(var(--bg-card), var(--bg-card)) padding-box,
-    linear-gradient(100deg, #FF6B6B, #FFB347 30%, #5B7FFF 65%, #B06BFF) border-box;
-  box-shadow: var(--shadow-elevated), 0 8px 28px -10px rgba(91, 127, 255, 0.45);
+  /* Same as .mb-card: rainbow hairline border, card fill — the app's signature treatment */
+  border: 1px solid transparent;
+  background-image: linear-gradient(var(--bg-card), var(--bg-card)), var(--gradient-ring);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  box-shadow: var(--shadow-elevated);
   cursor: pointer;
   width: calc(100% - 48px);
   max-width: 380px;
@@ -27,25 +27,23 @@
 
 .wwb-icon {
   flex: none;
-  width: 40px; height: 40px;
-  border-radius: 12px;
+  width: 38px; height: 38px;
+  border-radius: 11px;
   display: grid; place-items: center;
   color: #fff;
-  background: linear-gradient(135deg, #5B7FFF, #B06BFF);
-  box-shadow: 0 4px 12px -4px rgba(176, 107, 255, 0.6);
+  background: var(--gradient-brand);
 }
 
 .wwb-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 
 .wwb-text {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
-  letter-spacing: -0.01em;
   color: var(--text-primary);
 }
 
 .wwb-sub {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-secondary);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;

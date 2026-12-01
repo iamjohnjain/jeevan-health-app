@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Flame, Scale, Utensils, Check, Activity } from 'lucide-react'
+import { Flame, Scale, Utensils, Check } from 'lucide-react'
 import {
   startCalibration, cancelCalibration, tryCompleteCalibration, getDayRecords,
   applyMeasuredTargets, goalPaceLbsPerWeek, getWeeklyReview, markWeeklyReviewed, updateTdee,
@@ -17,7 +17,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString()
 const dayLetter = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' })
 
 /** 7-day metabolism check-in on the Meals page: measures real burn from
-    logged food + daily weigh-ins, then checks it every week (1 lb = 3,500 kcal). */
+    logged food + daily weigh-ins, then checks it every week (1 lb = 3,500 cal). */
 export default function MetabolismCard() {
   const today = localDateStr()
   const [state, setState] = useState<MetabolismState | null>(null)
@@ -59,7 +59,7 @@ export default function MetabolismCard() {
     return (
       <section className={`mb-card mb-card--${r.verdict}`} aria-live="polite">
         <div className="mb-head">
-          <span className="mb-icon"><Activity size={18} /></span>
+          <span className="mb-icon"><Flame size={18} /></span>
           <div className="mb-head-text">
             <span className="mb-title">Weekly Metabolism Check</span>
             <span className="mb-sub">{weekly.start.slice(5).replace('-', '/')} – {weekly.end.slice(5).replace('-', '/')}</span>
@@ -91,7 +91,7 @@ export default function MetabolismCard() {
               await applyMeasuredTargets(r.newTdee!, pace)
               await markWeeklyReviewed(today)
               setBusy(false); load()
-            }}>Update Targets to {fmt(targetCalories(r.newTdee, pace, minSafeCalories(profile?.sex)))} kcal</button>
+            }}>Update Targets to {fmt(targetCalories(r.newTdee, pace, minSafeCalories(profile?.sex)))} cal</button>
           )}
           <button type="button" className="mb-secondary" onClick={async () => { await markWeeklyReviewed(today); load() }}>
             {r.newTdee ? 'Keep Current' : 'Got It'}
@@ -120,23 +120,23 @@ export default function MetabolismCard() {
         </div>
         <div className="mb-hero">
           <span className="mb-hero-num">{fmt(c.tdee)}</span>
-          <span className="mb-hero-lbl">kcal/day burned{c.equationTdee ? ` · estimate was ${fmt(c.equationTdee)}` : ''}</span>
+          <span className="mb-hero-lbl">cal/day burned{c.equationTdee ? ` · estimate was ${fmt(c.equationTdee)}` : ''}</span>
         </div>
         <div className="mb-stats">
-          <div className="mb-stat"><span className="mb-num">{fmt(restingFromTdee(c.tdee, factor))}</span><span className="mb-lbl">Resting kcal</span></div>
+          <div className="mb-stat"><span className="mb-num">{fmt(restingFromTdee(c.tdee, factor))}</span><span className="mb-lbl">Resting cal</span></div>
           {heightCm && weightLbs ? <div className="mb-stat"><span className="mb-num">{bmi(weightLbs, heightCm)}</span><span className="mb-lbl">BMI</span></div> : null}
           <div className="mb-stat"><span className="mb-num">{c.trendLbsPerWeek > 0 ? '+' : ''}{c.trendLbsPerWeek.toFixed(1)}</span><span className="mb-lbl">lb/week trend</span></div>
         </div>
         {c.warning && <p className="mb-warning">{c.warning}</p>}
         <p className="mb-text">
           {pace === 0
-            ? <>To maintain, eat about <strong>{fmt(target)} kcal/day</strong>.</>
-            : <>Eating <strong>{fmt(target)} kcal/day</strong> → about <strong>{weekly > 0 ? '+' : ''}{weekly.toFixed(1)} lb/week</strong>{pace > 0 ? ` (${fmt(c.tdee - target)} kcal/day deficit × 7 ÷ 3,500)` : ''}.</>}
+            ? <>To maintain, eat about <strong>{fmt(target)} cal/day</strong>.</>
+            : <>Eating <strong>{fmt(target)} cal/day</strong> → about <strong>{weekly > 0 ? '+' : ''}{weekly.toFixed(1)} lb/week</strong>{pace > 0 ? ` (${fmt(c.tdee - target)} cal/day deficit × 7 ÷ 3,500)` : ''}.</>}
         </p>
         <div className="mb-actions">
           <button type="button" className="mb-primary" data-no-press-glow disabled={busy} onClick={async () => {
             setBusy(true); await applyMeasuredTargets(c.tdee, pace); setApplied(true); setBusy(false); load()
-          }}>{applied ? 'Applied' : `Use ${fmt(target)} kcal Target`}</button>
+          }}>{applied ? 'Applied' : `Use ${fmt(target)} cal Target`}</button>
           <button type="button" className="mb-secondary" onClick={async () => { await startCalibration(today); load() }}>Redo Check-In</button>
         </div>
       </section>
@@ -171,7 +171,7 @@ export default function MetabolismCard() {
         {!ended && todayRec && (
           <ul className="mb-todo">
             <li className={todayRec.weightLbs ? 'done' : ''}>{todayRec.weightLbs ? <Check size={14} /> : <Scale size={14} />} Morning weigh-in{todayRec.weightLbs ? ` · ${todayRec.weightLbs} lb` : ' (after the bathroom, before food)'}</li>
-            <li className={todayRec.caloriesIn ? 'done' : ''}>{todayRec.caloriesIn ? <Check size={14} /> : <Utensils size={14} />} Log every meal, snack and drink{todayRec.caloriesIn ? ` · ${fmt(todayRec.caloriesIn)} kcal so far` : ''}</li>
+            <li className={todayRec.caloriesIn ? 'done' : ''}>{todayRec.caloriesIn ? <Check size={14} /> : <Utensils size={14} />} Log every meal, snack and drink{todayRec.caloriesIn ? ` · ${fmt(todayRec.caloriesIn)} cal so far` : ''}</li>
           </ul>
         )}
         {ended && (

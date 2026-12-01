@@ -25,8 +25,8 @@ export interface DayRecord {
 }
 
 export interface Calibration {
-  tdee: number                    // measured daily burn, kcal
-  avgIntake: number               // kcal/day over logged days
+  tdee: number                    // measured daily burn, cal
+  avgIntake: number               // cal/day over logged days
   trendLbsPerWeek: number         // negative = losing
   loggedDays: number
   weighIns: number
@@ -146,21 +146,21 @@ export function reviewWeek(week: DayRecord[], currentTdee: number, paceLbsPerWee
     if (expectedLoss < 0.25) {
       return {
         verdict: 'behind', expectedChangeLbs: expected, actualChangeLbs: actual, deficitPerDay,
-        message: `You averaged ${avgIntake.toLocaleString()} kcal/day, ${deficitPerDay < 0 ? `${(-deficitPerDay).toLocaleString()} above` : 'right at'} your ${currentTdee.toLocaleString()} burn — so no loss was expected this week. Aim for your target to get back on pace.`,
+        message: `You averaged ${avgIntake.toLocaleString()} cal/day, ${deficitPerDay < 0 ? `${(-deficitPerDay).toLocaleString()} above` : 'right at'} your ${currentTdee.toLocaleString()} burn — so no loss was expected this week. Aim for your target to get back on pace.`,
       }
     }
     if (expectedLoss >= 1 && actualLoss < 1) {
       return {
         verdict: 'behind', expectedChangeLbs: expected, actualChangeLbs: actual, deficitPerDay, newTdee: cal.tdee,
-        message: `Your logs show a ${deficitPerDay.toLocaleString()} kcal/day deficit, which should be about ${expectedLoss.toFixed(1)} lb this week — but your trend moved ${actualLoss >= 0 ? `only ${actualLoss.toFixed(1)} lb down` : `${(-actualLoss).toFixed(1)} lb up`}. Either some food isn't being measured (weigh portions, log oils and drinks) or your burn has dropped. Based on this week, your burn is about ${cal.tdee.toLocaleString()} kcal/day.`,
+        message: `Your logs show a ${deficitPerDay.toLocaleString()} cal/day deficit, which should be about ${expectedLoss.toFixed(1)} lb this week — but your trend moved ${actualLoss >= 0 ? `only ${actualLoss.toFixed(1)} lb down` : `${(-actualLoss).toFixed(1)} lb up`}. Either some food isn't being measured (weigh portions, log oils and drinks) or your burn has dropped. Based on this week, your burn is about ${cal.tdee.toLocaleString()} cal/day.`,
       }
     }
     if (actualLoss > expectedLoss + 1) {
       return { verdict: 'ahead', expectedChangeLbs: expected, actualChangeLbs: actual, deficitPerDay, newTdee: cal.tdee,
-        message: `You lost ${actualLoss.toFixed(1)} lb vs ${expectedLoss.toFixed(1)} lb expected — some may be water. If it continues, your burn is higher (about ${cal.tdee.toLocaleString()} kcal/day).` }
+        message: `You lost ${actualLoss.toFixed(1)} lb vs ${expectedLoss.toFixed(1)} lb expected — some may be water. If it continues, your burn is higher (about ${cal.tdee.toLocaleString()} cal/day).` }
     }
     return { verdict: 'on-track', expectedChangeLbs: expected, actualChangeLbs: actual, deficitPerDay,
-      message: `On track: about ${actualLoss.toFixed(1)} lb down, in line with your ${deficitPerDay.toLocaleString()} kcal/day deficit.` }
+      message: `On track: about ${actualLoss.toFixed(1)} lb down, in line with your ${deficitPerDay.toLocaleString()} cal/day deficit.` }
   }
 
   // Gaining or maintaining: compare against the goal pace directly.
@@ -170,7 +170,7 @@ export function reviewWeek(week: DayRecord[], currentTdee: number, paceLbsPerWee
     verdict: off ? (actual < goalChange ? 'behind' : 'ahead') : 'on-track',
     expectedChangeLbs: expected, actualChangeLbs: actual, deficitPerDay, newTdee: off ? cal.tdee : undefined,
     message: off
-      ? `Your trend moved ${actual >= 0 ? '+' : ''}${actual.toFixed(1)} lb vs a goal of ${goalChange >= 0 ? '+' : ''}${goalChange.toFixed(1)} lb. Your burn is about ${cal.tdee.toLocaleString()} kcal/day — adjusting targets will fix the pace.`
+      ? `Your trend moved ${actual >= 0 ? '+' : ''}${actual.toFixed(1)} lb vs a goal of ${goalChange >= 0 ? '+' : ''}${goalChange.toFixed(1)} lb. Your burn is about ${cal.tdee.toLocaleString()} cal/day — adjusting targets will fix the pace.`
       : `On track: ${actual >= 0 ? '+' : ''}${actual.toFixed(1)} lb this week.`,
   }
 }

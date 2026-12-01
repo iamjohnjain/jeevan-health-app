@@ -153,8 +153,8 @@ function buildNotes(
         severity: 'tip',
         confidence: 'medium',
         icon: '🍽️',
-        title: `${calRemaining.toLocaleString()} kcal remaining after ${hour > 12 ? hour - 12 : hour}${hour >= 12 ? 'pm' : 'am'}`,
-        body: `At ${calories.toLocaleString()} kcal. If you're cutting, this may be intentional. If maintaining or building, your body will use muscle for fuel without adequate intake.`,
+        title: `${calRemaining.toLocaleString()} cal remaining after ${hour > 12 ? hour - 12 : hour}${hour >= 12 ? 'pm' : 'am'}`,
+        body: `At ${calories.toLocaleString()} cal. If you're cutting, this may be intentional. If maintaining or building, your body will use muscle for fuel without adequate intake.`,
         sources: [logSource],
       })
     }
@@ -210,7 +210,7 @@ function buildNotes(
         confidence: 'medium',
         icon: '📉',
         title: 'Weight unchanged for 14 days',
-        body: `Less than 0.5kg change over 2 weeks. If cutting: reduce intake by 150–200 kcal/day or add a 30-min cardio session. If bulking: increase intake. If maintaining: this is exactly right.`,
+        body: `Less than 0.5kg change over 2 weeks. If cutting: reduce intake by 150–200 cal/day or add a 30-min cardio session. If bulking: increase intake. If maintaining: this is exactly right.`,
         sources: ['Apple Health'],
       })
     }

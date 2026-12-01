@@ -104,7 +104,7 @@ export async function getTimeline(days = 90, limit = 300): Promise<TimelineEvent
       const metaParts: string[] = []
       if (w.durationMin) metaParts.push(`${w.durationMin}min`)
       if (w.exercises?.length) metaParts.push(`${w.exercises.length} exercise${w.exercises.length > 1 ? 's' : ''}`)
-      if (w.estimatedCalories) metaParts.push(`~${w.estimatedCalories} kcal`)
+      if (w.estimatedCalories) metaParts.push(`~${w.estimatedCalories} cal`)
 
       events.push({
         id: `workout-${w.id}`,
@@ -158,7 +158,7 @@ export async function getTimeline(days = 90, limit = 300): Promise<TimelineEvent
         date, ts: new Date(date + 'T13:00:00').getTime(),
         type: 'nutrition', emoji: '🥗',
         title: `${mealCount} meal${mealCount > 1 ? 's' : ''} logged`,
-        detail: `${calories} kcal · ${protein}g protein`,
+        detail: `${calories} cal · ${protein}g protein`,
         source: 'Nutrition', link: '/nutrition',
       })
     }

@@ -64,7 +64,6 @@
 .mb-primary:disabled { opacity: 0.6; }
 .mb-secondary { color: var(--text-secondary); background: transparent; border: 1px solid var(--border); }
 
-.mb-card--behind .mb-icon { background: linear-gradient(135deg, var(--yellow), var(--orange)); }
 
 .mb-plateau { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding: 10px 12px;
   border-radius: 12px; background: color-mix(in srgb, var(--status-warn) 12%, transparent); font-size: 13px; line-height: 1.4; color: var(--text-secondary); }
