@@ -15,7 +15,7 @@ export default function WeeklyWrapBanner({ onOpen, onDismiss }: {
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onOpen() }}
     >
       <span className="wwb-icon" aria-hidden="true"><Calendar size={16} /></span>
-      <span className="wwb-text">Your Weekly Wrap</span>
+      <span className="wwb-text">Review Weekly Wrap</span>
       <button className="wwb-close" aria-label="Dismiss" onClick={e => { e.stopPropagation(); onDismiss() }}>
         <X size={14} />
       </button>

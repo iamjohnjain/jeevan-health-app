@@ -268,12 +268,7 @@ export default function TrendChart({
               fill="var(--bg-elevated)" stroke="var(--border-subtle)" strokeWidth="1" />
             <text x={padX + 18} y={goalY + 3} textAnchor="middle" fontSize="9" fontWeight="700"
               fill={gradient ? 'url(#trend-target-gradient)' : 'var(--accent)'}>Target</text>
-            <circle
-              cx={w - padX} cy={goalY} r="3.5"
-              fill="none"
-              stroke={gradient ? 'url(#trend-dot-gradient)' : 'var(--accent)'}
-              strokeWidth="1.5"
-            />
+            <circle cx={w - padX} cy={goalY} r="3" fill={gradient ? '#5B7FFF' : 'var(--accent)'} />
           </>
         )}
 
@@ -281,16 +276,14 @@ export default function TrendChart({
             the Target marker's own style (and the app's gradient-ring
             motif generally) instead of a solid blob. */}
         {pts.length > 0 && (
-          <circle
-            cx={pts[pts.length - 1].x}
-            cy={pts[pts.length - 1].y}
-            r="5"
-            fill="none"
-            stroke={gradient ? 'url(#trend-dot-gradient)' : color}
-            strokeWidth="2"
-            opacity={animated ? 1 : 0}
-            style={{ transition: 'opacity 0.4s ease 0.7s' }}
-          />
+          <>
+            {/* Solid end marker in the colour the line finishes on, with a
+                soft halo and a card-coloured edge so it reads as "today". */}
+            <circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r="9"
+              fill={gradient ? '#5B7FFF' : color} opacity="0.18" />
+            <circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r="5"
+              fill={gradient ? '#5B7FFF' : color} stroke="var(--bg-card)" strokeWidth="2" />
+          </>
         )}
 
         {/* X-axis labels */}
