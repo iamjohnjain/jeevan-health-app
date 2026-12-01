@@ -12,6 +12,8 @@ export interface ReminderPrefs {
   workout: { on: boolean; days?: number[]; time?: string } // days: 0=Sun..6=Sat
   /** Evening nudge to finish logging (always during the metabolism check-in). */
   eveningWrap: { on: boolean; time?: string }
+  /** Monday-morning nudge that last week's Weekly Wrap is ready. */
+  weeklySummary?: { on: boolean }
 }
 
 export const DEFAULT_PREFS: ReminderPrefs = {
@@ -20,6 +22,7 @@ export const DEFAULT_PREFS: ReminderPrefs = {
   meals: { on: true },
   workout: { on: true },
   eveningWrap: { on: true },
+  weeklySummary: { on: true },
 }
 
 export interface Habits {
@@ -149,6 +152,11 @@ export function buildSchedule(opts: {
     if (prefs.workout.on && (prefs.workout.days ?? habits.workoutDays).includes(weekday) && !(isToday && status.workedOut)) {
       push(date, prefs.workout.time ?? habits.workoutTime, 'workout', 'Training day',
         'Your session is coming up — open Jeevan to see today\'s plan and targets.')
+    }
+
+    if ((prefs.weeklySummary?.on ?? true) && weekday === 1) {
+      push(date, '09:00', 'weekly', 'Your Weekly Wrap is ready',
+        'See last week\'s workouts, calories, weight trend and your targets for this week.')
     }
 
     const wrapOn = prefs.eveningWrap.on || checkInActive

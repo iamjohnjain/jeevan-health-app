@@ -11,7 +11,8 @@ const KEY = 'reminders.prefs'
 export async function getReminderPrefs(): Promise<ReminderPrefs> {
   const p = await getSetting<ReminderPrefs>(KEY, DEFAULT_PREFS)
   return { ...DEFAULT_PREFS, ...p, weighIn: { ...DEFAULT_PREFS.weighIn, ...p.weighIn }, meals: { ...DEFAULT_PREFS.meals, ...p.meals },
-    workout: { ...DEFAULT_PREFS.workout, ...p.workout }, eveningWrap: { ...DEFAULT_PREFS.eveningWrap, ...p.eveningWrap } }
+    workout: { ...DEFAULT_PREFS.workout, ...p.workout }, eveningWrap: { ...DEFAULT_PREFS.eveningWrap, ...p.eveningWrap },
+    weeklySummary: { on: true, ...p.weeklySummary } }
 }
 
 export async function saveReminderPrefs(p: ReminderPrefs): Promise<void> {

@@ -5,7 +5,7 @@ import {
   applyMeasuredTargets, goalPaceLbsPerWeek, getWeeklyReview, markWeeklyReviewed, updateTdee,
 } from '../db/metabolismStore'
 import type { MetabolismState } from '../db/metabolismStore'
-import type { DayRecord, WeeklyReview } from '../lib/metabolism'
+import type { DayRecord, WeeklyReview, Plateau } from '../lib/metabolism'
 import { CALIBRATION_MIN, targetCalories, predictedWeeklyChange, bmi, restingFromTdee } from '../lib/metabolism'
 import { minSafeCalories, ACTIVITY_FACTORS } from '../lib/nutritionMath'
 import { getProfile } from '../db/profileStore'
@@ -24,7 +24,7 @@ export default function MetabolismCard() {
   const [days, setDays] = useState<DayRecord[]>([])
   const [profile, setProfile] = useState<ProfileData | null>(null)
   const [pace, setPace] = useState(0)
-  const [weekly, setWeekly] = useState<{ review: WeeklyReview; start: string; end: string } | null>(null)
+  const [weekly, setWeekly] = useState<{ review: WeeklyReview; plateau?: Plateau | null; start: string; end: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [applied, setApplied] = useState(false)
 
@@ -73,6 +73,16 @@ export default function MetabolismCard() {
           </div>
         )}
         <p className="mb-text">{r.message}</p>
+        {weekly.plateau && (
+          <div className="mb-plateau">
+            <strong>Plateau · {weekly.plateau.weeks} weeks</strong>
+            <span>{weekly.plateau.message}</span>
+            {weekly.plateau.advice === 'recalculate' && (
+              <button type="button" className="mb-secondary" data-no-press-glow disabled={busy}
+                onClick={async () => { setBusy(true); setState(await startCalibration()); setBusy(false) }}>Start New Check-In</button>
+            )}
+          </div>
+        )}
         <div className="mb-actions">
           {r.newTdee && (
             <button type="button" className="mb-primary" data-no-press-glow disabled={busy} onClick={async () => {

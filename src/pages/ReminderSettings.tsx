@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronLeft, Bell, Scale, Utensils, Dumbbell, Moon } from 'lucide-react'
+import { ChevronLeft, Bell, Scale, Utensils, Dumbbell, Moon, CalendarCheck } from 'lucide-react'
 import { getReminderPrefs, saveReminderPrefs, getHabits, computeSchedule } from '../db/reminderStore'
 import type { ReminderPrefs, Habits, ScheduledReminder } from '../lib/reminders'
 import { isInsideNativeApp } from '../layout/BottomNav'
@@ -135,6 +135,15 @@ export default function ReminderSettings() {
               <input type="time" className="rem-time" aria-label="Evening reminder time" value={prefs.eveningWrap.time ?? '20:30'}
                 onChange={e => update({ ...prefs, eveningWrap: { ...prefs.eveningWrap, time: e.target.value } })} />
             </div>
+          </div>
+
+          <div className="jset-row jset-row--static">
+            <Tile icon={CalendarCheck} />
+            <span className="jset-row-text">
+              <span className="jset-row-label">Weekly Summary</span>
+              <span className="jset-row-desc">Monday 9:00 AM · last week's wrap and this week's targets</span>
+            </span>
+            <Toggle on={prefs.weeklySummary?.on ?? true} label="Weekly summary" onChange={v => update({ ...prefs, weeklySummary: { on: v } })} />
           </div>
         </div>
       </section>

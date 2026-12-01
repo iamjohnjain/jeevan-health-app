@@ -59,4 +59,9 @@ describe('buildSchedule', () => {
   it('stays under the iOS pending-notification limit', () => {
     expect(buildSchedule({ prefs: on, habits, today: '2026-11-30', nowMinutes: 0, status: none, checkInActive: true, days: 30 }).length).toBeLessThanOrEqual(60)
   })
+  it('Monday weekly summary at 9am', () => {
+    const s = buildSchedule({ prefs: on, habits, today: '2026-11-29', nowMinutes: 0, status: none, checkInActive: false, days: 2 })
+    expect(s.find(r => r.id === 'weekly.2026-11-30')!.fireAt).toBe('2026-11-30T09:00')
+    expect(s.some(r => r.id === 'weekly.2026-11-29')).toBe(false)
+  })
 })

@@ -77,3 +77,20 @@ describe('body metrics', () => {
   it('BMI', () => { expect(bmi(211.4, 188)).toBe(27.1) })
   it('resting rate from TDEE', () => { expect(restingFromTdee(2500, 1.375)).toBe(1818) })
 })
+
+import { detectPlateau } from './metabolism'
+describe('detectPlateau', () => {
+  const mk = (n: number, w: (i: number) => number, logged = (_i: number) => true) =>
+    Array.from({ length: n }, (_, i) => ({ date: `2026-10-${String(i + 1).padStart(2, '0')}`, weightLbs: w(i), caloriesIn: logged(i) ? 2000 : undefined }))
+  it('none while losing', () => { expect(detectPlateau(mk(28, i => 200 - i * 0.1), 1)).toBeNull() })
+  it('none for gain goals or short history', () => {
+    expect(detectPlateau(mk(28, () => 200), -0.5)).toBeNull()
+    expect(detectPlateau(mk(14, () => 200), 1)).toBeNull()
+  })
+  it('patchy logging → audit first', () => { expect(detectPlateau(mk(28, () => 200, i => i % 2 === 0), 1)!.advice).toBe('logging-audit') })
+  it('long diet → diet break, never cut further', () => {
+    const p = detectPlateau(mk(28, () => 200), 1, 10)!
+    expect(p.advice).toBe('diet-break'); expect(p.weeks).toBe(4)
+  })
+  it('otherwise re-measure burn', () => { expect(detectPlateau(mk(21, () => 200), 1, 3)!.advice).toBe('recalculate') })
+})

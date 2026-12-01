@@ -1,7 +1,7 @@
 import { getDB, getSetting, setSetting } from './index'
 import type { NutritionGoals } from './index'
 import type { Calibration, DayRecord } from '../lib/metabolism'
-import { calibrateTdee, reviewWeek, targetCalories } from '../lib/metabolism'
+import { calibrateTdee, reviewWeek, detectPlateau, targetCalories } from '../lib/metabolism'
 import { maintenanceCalories, minSafeCalories, rebalanceMacros } from '../lib/nutritionMath'
 import { getProfile } from './profileStore'
 import { localDateStr, addLocalDays } from '../data/config'
@@ -138,7 +138,11 @@ export async function getWeeklyReview(today = localDateStr()) {
   const start = addLocalDays(end, -6)
   const days = await getDayRecords(start, end)
   const lastW = [...days].reverse().find(d => d.weightLbs)?.weightLbs
-  return { review: reviewWeek(days, s.calibration.tdee, await goalPaceLbsPerWeek(lastW)), start, end }
+  const pace = await goalPaceLbsPerWeek(lastW)
+  const long = await getDayRecords(addLocalDays(end, -27), end)
+  const since0 = s.appliedAt ?? s.calibration.measuredAt
+  const weeksInDeficit = Math.max(0, Math.floor((new Date(end).getTime() - new Date(since0.slice(0, 10)).getTime()) / (7 * 86_400_000)))
+  return { review: reviewWeek(days, s.calibration.tdee, pace), plateau: detectPlateau(long, pace, weeksInDeficit), start, end }
 }
 
 export async function markWeeklyReviewed(today = localDateStr()): Promise<void> {

@@ -425,7 +425,9 @@ export async function buildCoachBriefing(): Promise<string> {
       'EXERCISE_SCIENCE (source of truth for every workout, template and coaching answer — use these, not generic formulas like 220−age):',
       ...PRESCRIPTION_RULES.map(r => `- ${r}`),
       'PLANS: when proposing a workout, give every lift a working weight from the user\'s e1RMs and the dosing % (round to a realistic plate/dumbbell step); use 0 only for lifts with no history.',
-      'APP: the only screens are Today, Workout, Meals, Coach, Profile and Settings (plus Weekly Wrap). Never mention screens or features not in that list.',
+      typeof window !== 'undefined' && window.innerWidth < 768
+        ? 'APP (phone): the only screens are the Workout, Today, Meals and Coach tabs, plus Profile, Settings and Weekly Wrap. Never mention any other screen (no Recovery, Timeline, Goals or Progress on phone).'
+        : 'APP: screens are Today, Coach, Timeline, Recovery, Meals, Workouts, Goals, Progress, Profile, Settings and Weekly Wrap. Never mention screens not in that list.',
       'Plain text only: no markdown headings, tables or italics; **bold** sparingly.',
       'USER_NUMBERS:',
       `- Age ${n.ageYears ?? 'unknown'}; resting HR ${n.restingHeartRate ?? 'unknown'} bpm; est. max HR ${n.estimatedMaxHeartRate ?? 'unknown'} bpm (208 − 0.7×age).`,

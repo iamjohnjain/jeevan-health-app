@@ -175,6 +175,43 @@ export function reviewWeek(week: DayRecord[], currentTdee: number, paceLbsPerWee
   }
 }
 
+export interface Plateau {
+  weeks: number
+  trendLbsPerWeek: number
+  advice: 'logging-audit' | 'diet-break' | 'recalculate'
+  message: string
+}
+
+/**
+ * A loss goal whose weight trend has been flat (> −0.25 lb/week) for at
+ * least 3 weeks. Advice depends on why: patchy logging → audit the log;
+ * long, consistent deficit → a 1–2 week diet break at maintenance;
+ * otherwise re-measure the burn. Never suggests cutting calories further.
+ */
+export function detectPlateau(days: DayRecord[], paceLbsPerWeek: number, weeksInDeficit = 0): Plateau | null {
+  if (paceLbsPerWeek <= 0 || days.length < 21) return null
+  const recent = days.slice(-28)
+  const pts = recent.filter(d => d.weightLbs != null).map(d => ({ date: d.date, weightLbs: d.weightLbs! }))
+  if (pts.length < 8) return null
+  const slope = weightSlopePerDay(pts)
+  if (slope == null) return null
+  const perWeek = slope * 7
+  if (perWeek <= -0.25) return null
+  const weeks = Math.floor(recent.length / 7)
+  const loggedShare = recent.filter(d => (d.caloriesIn ?? 0) > 0).length / recent.length
+  const t = `${perWeek >= 0 ? '+' : ''}${perWeek.toFixed(1)} lb/week`
+  if (loggedShare < 0.75) {
+    return { weeks, trendLbsPerWeek: perWeek, advice: 'logging-audit',
+      message: `Your weight has been flat for ${weeks} weeks (${t}), but only ${Math.round(loggedShare * 100)}% of days were logged. Before changing anything, log every day for a week — weigh portions, include oils, drinks and weekends.` }
+  }
+  if (weeksInDeficit >= 8) {
+    return { weeks, trendLbsPerWeek: perWeek, advice: 'diet-break',
+      message: `Flat for ${weeks} weeks (${t}) after ${weeksInDeficit} weeks of dieting. Consider a 1–2 week diet break at maintenance — it eases hunger and fatigue, then resume your deficit. Cutting calories further isn't recommended.` }
+  }
+  return { weeks, trendLbsPerWeek: perWeek, advice: 'recalculate',
+    message: `Flat for ${weeks} weeks (${t}) despite consistent logging. Your burn has likely dropped as you've lost weight — re-measure it with a new 7-day check-in rather than guessing a lower number.` }
+}
+
 /** BMI from weight and height. */
 export function bmi(weightLbs: number, heightCm: number): number {
   const m = heightCm / 100

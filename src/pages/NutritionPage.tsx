@@ -36,6 +36,8 @@ import AnimatedSheet from '../components/motion/AnimatedSheet'
 import WeightGoalEditor from '../components/WeightGoalEditor'
 // logStore removed — water logging retired
 import MetabolismCard from '../components/MetabolismCard'
+import { milestoneToCelebrate, milestoneMessage } from '../lib/streaks'
+import { getSetting, setSetting } from '../db/index'
 import './NutritionPage.css'
 
 function todayStr() { return localDateStr() }
@@ -1337,10 +1339,20 @@ export default function NutritionPage() {
   }, [])
 
   const load = useCallback(async () => {
-    const [all, t] = await Promise.all([getEntriesForDate(date), getDailyTotals(date)])
+    const [all, t, prev] = await Promise.all([getEntriesForDate(date), getDailyTotals(date), getEntriesForDate(addLocalDays(date, -1))])
     setEntries(all)
     setTotals(t)
+    setYesterday(prev)
   }, [date])
+
+  const [yesterday, setYesterday] = useState<NutritionEntry[]>([])
+  async function repeatYesterday(mealId: string) {
+    for (const e of yesterday.filter(y => y.mealType === mealId)) {
+      await addNutritionEntry({ date, mealType: mealId, food: e.food, calories: e.calories, proteinG: e.proteinG,
+        carbsG: e.carbsG, fatG: e.fatG, quantity: e.quantity })
+    }
+    await load(); void loadStreak()
+  }
 
   useEffect(() => { load() }, [load])
 
@@ -1348,6 +1360,7 @@ export default function NutritionPage() {
     getNutritionEntryCount().then(c => setHasEverLogged(c > 0))
   }, [])
 
+  const [milestone, setMilestone] = useState<number | null>(null)
   const loadStreak = useCallback(async () => {
     const [hist, s, week] = await Promise.all([
       getCalorieHistory(7),
@@ -1357,6 +1370,10 @@ export default function NutritionPage() {
     setCalorieHistory(hist)
     setStreak(s)
     setWeekLogged(week)
+    const last = await getSetting<number>('streak.celebrated', 0)
+    const m = milestoneToCelebrate(s, last)
+    if (m) { setMilestone(m); void setSetting('streak.celebrated', m) }
+    else if (s === 0 && last > 0) void setSetting('streak.celebrated', 0)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date])
 
@@ -1436,6 +1453,13 @@ export default function NutritionPage() {
       </div>
 
       <WeekStreakBar dates={thisWeekDates} logged={weekLogged} today={realToday} viewDate={viewDate} onSelectDate={setViewDate} streak={streak} />
+
+      {milestone && (
+        <button type="button" className="streak-milestone" data-no-press-glow onClick={() => setMilestone(null)} aria-label="Dismiss">
+          <span className="streak-milestone-num">{milestone}</span>
+          <span className="streak-milestone-text"><strong>{milestone}-Day Streak</strong><span>{milestoneMessage(milestone)}</span></span>
+        </button>
+      )}
 
       {isToday && <MetabolismCard />}
 
@@ -1556,12 +1580,24 @@ export default function NutritionPage() {
                 </button>
               </div>
             ) : (
-              <button
-                className={`meal-empty glass-row ${isCurrentMealTime ? 'meal-empty--current' : ''}`}
-                onClick={() => openAdd(id)}
-              >
-                <Plus size={13} /> Add {mealLabel}
-              </button>
+              <>
+                <button
+                  className={`meal-empty glass-row ${isCurrentMealTime ? 'meal-empty--current' : ''}`}
+                  onClick={() => openAdd(id)}
+                >
+                  <Plus size={13} /> Add {mealLabel}
+                </button>
+                {(() => {
+                  const prev = yesterday.filter(y => y.mealType === id)
+                  if (!prev.length) return null
+                  const cal = prev.reduce((n, e) => n + e.calories, 0)
+                  return (
+                    <button className="meal-repeat" onClick={() => void repeatYesterday(id)}>
+                      <Copy size={12} /> Same as yesterday · {prev.length === 1 ? prev[0].food : `${prev.length} items`} · {cal} cal
+                    </button>
+                  )
+                })()}
+              </>
             )}
           </section>
         )
