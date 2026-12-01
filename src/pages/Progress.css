@@ -364,7 +364,7 @@
   transition: opacity 0.15s;
 }
 
-.prog-empty-btn:hover { opacity: 0.85; }
+@media (hover: hover) { .prog-empty-btn:hover { opacity: 0.85; } }
 
 .prog-empty-btn--ghost {
   background: var(--bg-card);

@@ -71,7 +71,7 @@
   background: transparent; border: none; cursor: pointer;
   color: var(--text-tertiary);
 }
-.goal-target-edit-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--link); }
+@media (hover: hover) { .goal-target-edit-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--link); } }
 
 .goal-target-edit {
   display: flex; align-items: center; gap: 6px;
@@ -118,7 +118,7 @@
   cursor: pointer; flex-shrink: 0; margin-top: 4px;
   transition: opacity 0.15s, transform 0.15s;
 }
-.goal-add-btn:hover  { opacity: 0.85; transform: translateY(-1px); }
+@media (hover: hover) { .goal-add-btn:hover  { opacity: 0.85; transform: translateY(-1px); } }
 .goal-add-btn:active { opacity: 0.75; transform: translateY(0); }
 
 /* ─── Section titles ─────────────────────────────────────────── */
@@ -150,7 +150,7 @@ section + section { margin-top: 28px; }
   color: var(--text-tertiary);
   transition: background 0.15s, color 0.15s;
 }
-.goal-delete-btn:hover { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
+@media (hover: hover) { .goal-delete-btn:hover { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); } }
 
 .goal-edit-btn {
   display: flex; align-items: center; justify-content: center;
@@ -159,7 +159,7 @@ section + section { margin-top: 28px; }
   color: var(--text-tertiary);
   transition: background 0.15s, color 0.15s;
 }
-.goal-edit-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--link); }
+@media (hover: hover) { .goal-edit-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--link); } }
 
 .goal-delete-confirm {
   display: flex; gap: 6px; align-items: center;
@@ -170,7 +170,7 @@ section + section { margin-top: 28px; }
   font-size: 12px; font-weight: 600; cursor: pointer;
   transition: opacity 0.15s;
 }
-.goal-delete-confirm-yes:hover { opacity: 0.85; }
+@media (hover: hover) { .goal-delete-confirm-yes:hover { opacity: 0.85; } }
 .goal-delete-confirm-no {
   background: var(--bg-tertiary); color: var(--text-secondary); border: none;
   border-radius: var(--r-md); padding: 4px 10px;
@@ -197,7 +197,7 @@ section + section { margin-top: 28px; }
   transition: border-color 0.15s, color 0.15s;
   width: 100%; justify-content: center;
 }
-.goal-add-hint-btn:hover { border-color: var(--accent); color: var(--link); }
+@media (hover: hover) { .goal-add-hint-btn:hover { border-color: var(--accent); color: var(--link); } }
 
 /* ─── Modal overlay ──────────────────────────────────────────── */
 .goal-modal-overlay {
@@ -250,7 +250,7 @@ section + section { margin-top: 28px; }
   background: var(--bg-tertiary); border: none; cursor: pointer;
   color: var(--text-secondary); transition: background 0.15s;
 }
-.goal-modal-close:hover { background: var(--border); }
+@media (hover: hover) { .goal-modal-close:hover { background: var(--border); } }
 
 /* ─── Presets ────────────────────────────────────────────────── */
 .goal-presets { margin-bottom: 16px; }
@@ -269,7 +269,7 @@ section + section { margin-top: 28px; }
   transition: border-color 0.15s, color 0.15s, background 0.15s;
   white-space: nowrap;
 }
-.goal-preset-btn:hover { border-color: var(--accent); color: var(--link); }
+@media (hover: hover) { .goal-preset-btn:hover { border-color: var(--accent); color: var(--link); } }
 .goal-preset-btn--active {
   border-color: var(--accent); color: var(--link);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
@@ -349,7 +349,7 @@ section + section { margin-top: 28px; }
   cursor: pointer; margin-top: 4px;
   transition: opacity 0.15s, transform 0.15s;
 }
-.goal-save-btn:hover:not(:disabled)  { opacity: 0.88; transform: translateY(-1px); }
+@media (hover: hover) { .goal-save-btn:hover:not(:disabled)  { opacity: 0.88; transform: translateY(-1px); } }
 .goal-save-btn:active:not(:disabled) { opacity: 0.78; transform: translateY(0); }
 .goal-save-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
@@ -370,4 +370,4 @@ section + section { margin-top: 28px; }
   border-radius: var(--r-full); font-size: 0.875rem; font-weight: 600;
   transition: opacity 0.15s;
 }
-.goal-empty-btn:hover { opacity: 0.85; }
+@media (hover: hover) { .goal-empty-btn:hover { opacity: 0.85; } }

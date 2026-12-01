@@ -118,7 +118,7 @@
   cursor: pointer;
   flex-shrink: 0;
 }
-.ai-clear-btn:hover { color: var(--red); }
+@media (hover: hover) { .ai-clear-btn:hover { color: var(--red); } }
 
 .ai-clear-confirm {
   position: relative;

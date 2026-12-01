@@ -104,7 +104,7 @@
   cursor: pointer;
 }
 
-.aw-type-menu-item:hover { background: var(--bg-card-hover); }
+@media (hover: hover) { .aw-type-menu-item:hover { background: var(--bg-card-hover); } }
 
 .aw-timer {
   display: flex;
@@ -139,7 +139,7 @@
   transition: background 0.15s;
 }
 
-.aw-close-btn:hover { background: var(--bg-card-hover); }
+@media (hover: hover) { .aw-close-btn:hover { background: var(--bg-card-hover); } }
 
 /* ─── Title input ─────────────────────────── */
 
@@ -186,7 +186,7 @@
   padding: 0;
 }
 
-.aw-rest-skip:hover { opacity: 1; }
+@media (hover: hover) { .aw-rest-skip:hover { opacity: 1; } }
 
 /* ─── Exercises ───────────────────────────── */
 
@@ -266,7 +266,7 @@
   transition: background 0.12s, color 0.12s;
 }
 
-.aw-exercise-remove:hover { background: color-mix(in srgb, var(--red) 10%, transparent); color: var(--red); }
+@media (hover: hover) { .aw-exercise-remove:hover { background: color-mix(in srgb, var(--red) 10%, transparent); color: var(--red); } }
 
 /* ─── Sets ────────────────────────────────── */
 
@@ -388,7 +388,7 @@
   width: 100%;
 }
 
-.aw-add-set-btn:hover { background: var(--bg-card-hover); }
+@media (hover: hover) { .aw-add-set-btn:hover { background: var(--bg-card-hover); } }
 
 /* ─── Footer ──────────────────────────────── */
 
@@ -424,7 +424,7 @@
   transition: background 0.12s;
 }
 
-.aw-add-ex-btn:hover { background: var(--bg-card-hover); }
+@media (hover: hover) { .aw-add-ex-btn:hover { background: var(--bg-card-hover); } }
 
 .aw-finish-btn {
   flex: 1;
@@ -440,7 +440,7 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
-.aw-finish-btn:hover:not(:disabled) { opacity: 0.88; }
+@media (hover: hover) { .aw-finish-btn:hover:not(:disabled) { opacity: 0.88; } }
 .aw-finish-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
 /* ─── Exercise picker ─────────────────────── */
@@ -528,7 +528,7 @@
   transition: background 0.1s;
 }
 
-.aw-picker-item:hover { background: var(--bg-card); }
+@media (hover: hover) { .aw-picker-item:hover { background: var(--bg-card); } }
 .aw-picker-item--custom { color: var(--link); font-weight: 600; }
 
 .aw-picker-from-day {

@@ -104,4 +104,4 @@
   white-space: nowrap;
   transition: background 0.2s;
 }
-.mock-mode-banner-btn:hover { background: rgba(251, 191, 36, 0.3); }
+@media (hover: hover) { .mock-mode-banner-btn:hover { background: rgba(251, 191, 36, 0.3); } }

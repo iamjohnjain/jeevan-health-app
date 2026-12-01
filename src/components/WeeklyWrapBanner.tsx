@@ -23,7 +23,7 @@ export default function WeeklyWrapBanner({ review, onOpen, onDismiss }: {
   onDismiss: () => void
 }) {
   return (
-    <div className="wwb-banner" role="button" tabIndex={0} data-no-press-glow onClick={onOpen}
+    <div className="wwb-banner" role="button" tabIndex={0} onClick={onOpen}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onOpen() }}>
       <span className="wwb-icon" aria-hidden="true"><CalendarCheck size={18} strokeWidth={2.2} /></span>
       <span className="wwb-copy">

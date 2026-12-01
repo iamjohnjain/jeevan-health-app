@@ -65,7 +65,7 @@
   transition: background 0.15s, color 0.15s;
 }
 
-.period-btn:hover { background: var(--bg-card-hover); color: var(--text-secondary); }
+@media (hover: hover) { .period-btn:hover { background: var(--bg-card-hover); color: var(--text-secondary); } }
 
 .period-btn--active {
   background: var(--bg-card-hover);

@@ -133,7 +133,7 @@
   cursor: pointer;
   transition: background 0.15s;
 }
-.diag-action-btn:hover { background: rgba(255,255,255,0.13); }
+@media (hover: hover) { .diag-action-btn:hover { background: rgba(255,255,255,0.13); } }
 .diag-action-btn--warn { border-color: var(--yellow); color: var(--yellow); }
 .diag-action-btn--destructive { border-color: var(--red); color: var(--red); }
 

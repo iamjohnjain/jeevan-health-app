@@ -31,7 +31,12 @@
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
-.cmp-preset:hover { background: var(--bg-card-hover); color: var(--text-primary); border-color: var(--border-strong); }
+/* Hover only on real pointers, and never on the selected chip: iOS keeps
+   :hover stuck after a tap, and this background shorthand wiped the
+   selected chip's gradient ring. */
+@media (hover: hover) {
+  .cmp-preset:not(.cmp-preset--active):hover { background: var(--bg-card-hover); color: var(--text-primary); border-color: var(--border-strong); }
+}
 .cmp-preset:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .cmp-preset--active {
@@ -107,7 +112,7 @@
   transition: color 0.15s, background 0.15s;
 }
 
-.cmp-swap:hover { color: var(--text-primary); background: var(--bg-card-hover); }
+@media (hover: hover) { .cmp-swap:hover { color: var(--text-primary); background: var(--bg-card-hover); } }
 
 /* ─── Range display (non-custom) ─────────────────────────── */
 
@@ -208,7 +213,7 @@
   transition: all 0.14s;
 }
 
-.cmp-chip:hover { background: var(--bg-card-hover); color: var(--text-secondary); }
+@media (hover: hover) { .cmp-chip:hover { background: var(--bg-card-hover); color: var(--text-secondary); } }
 
 .cmp-chip--on {
   background: rgba(255,255,255,0.04);
@@ -333,7 +338,7 @@
   transition: background 0.15s;
 }
 
-.cmp-metric-card:hover { background: var(--bg-card-hover); }
+@media (hover: hover) { .cmp-metric-card:hover { background: var(--bg-card-hover); } }
 
 
 /* Top row */

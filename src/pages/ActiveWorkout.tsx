@@ -372,7 +372,7 @@ function ExerciseBlock({
         <div className={`aw-coach aw-coach--${hint.tone}`} aria-live="polite">
           <Lightbulb size={13} className="aw-coach-icon" />
           <span className="aw-coach-text">{hint.message}</span>
-          <button type="button" className="aw-coach-use" data-no-press-glow onClick={applyHint}>
+          <button type="button" className="aw-coach-use" onClick={applyHint}>
             {nextOpen >= 0 ? `Set ${nextOpen + 1}: ` : 'Add '}{hint.weightLbs} × {hint.reps}
           </button>
         </div>
@@ -393,7 +393,7 @@ function ExerciseBlock({
         />
       ))}
 
-      <button className="aw-add-set-btn" onClick={addSet} data-no-press-glow>
+      <button className="aw-add-set-btn" onClick={addSet}>
         <Plus size={12} /> Add Set
       </button>
     </div>
@@ -646,7 +646,6 @@ export default function ActiveWorkout({ prMap, profile, onFinish, onClose, initi
           </button>
           <button
             className="aw-finish-btn"
-            data-no-press-glow
             onClick={() => void handleConfirmFinish()}
             disabled={exercises.length === 0 || saving}
           >

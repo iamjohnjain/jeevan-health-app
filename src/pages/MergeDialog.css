@@ -110,7 +110,7 @@
   transition: opacity .12s;
 }
 
-.merge-confirm-btn:hover:not(:disabled) { opacity: .85; }
+@media (hover: hover) { .merge-confirm-btn:hover:not(:disabled) { opacity: .85; } }
 .merge-confirm-btn:disabled { opacity: .5; cursor: default; }
 .merge-confirm-btn--destructive { background: var(--red); }
 

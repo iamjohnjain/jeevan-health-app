@@ -78,14 +78,14 @@ export default function MetabolismCard() {
             <strong>Plateau · {weekly.plateau.weeks} weeks</strong>
             <span>{weekly.plateau.message}</span>
             {weekly.plateau.advice === 'recalculate' && (
-              <button type="button" className="mb-secondary" data-no-press-glow disabled={busy}
+              <button type="button" className="mb-secondary" disabled={busy}
                 onClick={async () => { setBusy(true); setState(await startCalibration()); setBusy(false) }}>Start New Check-In</button>
             )}
           </div>
         )}
         <div className="mb-actions">
           {r.newTdee && (
-            <button type="button" className="mb-primary" data-no-press-glow disabled={busy} onClick={async () => {
+            <button type="button" className="mb-primary" disabled={busy} onClick={async () => {
               setBusy(true)
               await updateTdee(r.newTdee!)
               await applyMeasuredTargets(r.newTdee!, pace)
@@ -134,7 +134,7 @@ export default function MetabolismCard() {
             : <>Eating <strong>{fmt(target)} cal/day</strong> → about <strong>{weekly > 0 ? '+' : ''}{weekly.toFixed(1)} lb/week</strong>{pace > 0 ? ` (${fmt(c.tdee - target)} cal/day deficit × 7 ÷ 3,500)` : ''}.</>}
         </p>
         <div className="mb-actions">
-          <button type="button" className="mb-primary" data-no-press-glow disabled={busy} onClick={async () => {
+          <button type="button" className="mb-primary" disabled={busy} onClick={async () => {
             setBusy(true); await applyMeasuredTargets(c.tdee, pace); setApplied(true); setBusy(false); load()
           }}>{applied ? 'Applied' : `Use ${fmt(target)} cal Target`}</button>
           <button type="button" className="mb-secondary" onClick={async () => { await startCalibration(today); load() }}>Redo Check-In</button>
@@ -181,7 +181,7 @@ export default function MetabolismCard() {
         )}
         <p className="mb-tip">Tip: weigh food and log cooking oil, sauces and drinks — accurate logs give an accurate burn.</p>
         <div className="mb-actions">
-          {ended && <button type="button" className="mb-primary" data-no-press-glow onClick={async () => { await startCalibration(today); load() }}>Restart Check-In</button>}
+          {ended && <button type="button" className="mb-primary" onClick={async () => { await startCalibration(today); load() }}>Restart Check-In</button>}
           <button type="button" className="mb-secondary" onClick={async () => { await cancelCalibration(); load() }}>Cancel</button>
         </div>
       </section>
@@ -203,7 +203,7 @@ export default function MetabolismCard() {
         Log everything you eat and weigh in each morning for 7 days. Jeevan then measures how many calories you actually burn and sets your target from it — then re-checks every week.
       </p>
       <div className="mb-actions">
-        <button type="button" className="mb-primary" data-no-press-glow onClick={async () => { await startCalibration(today); load() }}>Start 7-Day Check-In</button>
+        <button type="button" className="mb-primary" onClick={async () => { await startCalibration(today); load() }}>Start 7-Day Check-In</button>
       </div>
     </section>
   )

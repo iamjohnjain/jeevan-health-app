@@ -194,7 +194,7 @@
   color: #fff;
   border: none;
 }
-.wkh-detail-btn--primary:hover { opacity: .88; }
+@media (hover: hover) { .wkh-detail-btn--primary:hover { opacity: .88; } }
 
 .wkh-detail-tmpl-form {
   display: flex;

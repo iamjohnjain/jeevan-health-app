@@ -64,7 +64,7 @@
   color: var(--text-secondary); cursor: pointer;
   transition: border-color .12s, color .12s;
 }
-.wpr-quick-chip:hover { border-color: var(--accent); color: var(--link); }
+@media (hover: hover) { .wpr-quick-chip:hover { border-color: var(--accent); color: var(--link); } }
 
 .wpr-loading { color: var(--text-tertiary); font-size: 14px; padding: 20px; }
 
@@ -134,7 +134,7 @@
   padding: 0 0 12px;
   cursor: pointer;
 }
-.wpr-back-to-all:hover { color: var(--link); }
+@media (hover: hover) { .wpr-back-to-all:hover { color: var(--link); } }
 
 .wpr-all-list-header-row {
   position: relative;
@@ -161,7 +161,7 @@
   color: var(--text-tertiary);
   cursor: pointer;
 }
-.wpr-e1rm-info-btn:hover { color: var(--link); }
+@media (hover: hover) { .wpr-e1rm-info-btn:hover { color: var(--link); } }
 
 .wpr-e1rm-info-popover {
   position: absolute;
@@ -209,7 +209,7 @@
   cursor: pointer;
   text-align: left;
 }
-.wpr-all-list-row:hover { border-color: var(--accent); }
+@media (hover: hover) { .wpr-all-list-row:hover { border-color: var(--accent); } }
 
 .wpr-all-list-name {
   overflow: hidden;

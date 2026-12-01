@@ -263,12 +263,17 @@ export default function TrendChart({
               stroke={gradient ? 'url(#trend-target-gradient)' : 'var(--accent)'}
               strokeWidth="1.5" strokeDasharray="5 4" strokeLinecap="round" opacity="0.95"
             />
-            {/* Label sits on a solid chip drawn last-but-markers, so the
-                data line can pass behind it but never over it. */}
-            <rect x={padX - 2} y={goalY - 7} width={40} height={14} rx={7}
-              fill="var(--bg-elevated)" stroke="var(--border-subtle)" strokeWidth="1" />
+            {/* Label on a frosted glass chip with a dashed rainbow outline,
+                drawn after the data line so the line never covers the text. */}
+            <defs>
+              <linearGradient id="trend-chip-ring" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#FB8A4C" /><stop offset="50%" stopColor="#B06BFF" /><stop offset="100%" stopColor="#5B7FFF" />
+              </linearGradient>
+            </defs>
+            <rect x={padX - 4} y={goalY - 8} width={44} height={16} rx={8}
+              fill="var(--chart-chip-glass)" stroke="url(#trend-chip-ring)" strokeWidth="1" strokeDasharray="3 2" />
             <text x={padX + 18} y={goalY + 3} textAnchor="middle" fontSize="9" fontWeight="700"
-              fill={gradient ? 'url(#trend-target-gradient)' : 'var(--accent)'}>Target</text>
+              fill="var(--text-primary)">Target</text>
             <circle cx={w - padX} cy={goalY} r="3" fill={gradient ? '#5B7FFF' : 'var(--accent)'} />
           </>
         )}

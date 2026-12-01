@@ -70,7 +70,7 @@
   display: flex;
   align-items: center;
 }
-.attr-close:hover { color: var(--text-secondary); }
+@media (hover: hover) { .attr-close:hover { color: var(--text-secondary); } }
 
 .attr-row {
   display: flex;

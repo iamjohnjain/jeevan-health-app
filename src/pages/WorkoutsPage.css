@@ -54,7 +54,7 @@
   margin-bottom: 4px;
   flex-shrink: 0;
 }
-.page-title-datepicker:hover .page-title-cal-icon { color: var(--link); }
+@media (hover: hover) { .page-title-datepicker:hover .page-title-cal-icon { color: var(--link); } }
 
 .log-workout-btn {
   display: flex; align-items: center; gap: 6px;
@@ -63,7 +63,7 @@
   padding: 9px 14px; font-size: 14px; font-weight: 600;
   cursor: pointer; white-space: nowrap;
 }
-.log-workout-btn:hover { background: var(--bg-card-hover); }
+@media (hover: hover) { .log-workout-btn:hover { background: var(--bg-card-hover); } }
 
 .start-workout-btn {
   display: flex; align-items: center; gap: 6px;
@@ -72,7 +72,7 @@
   padding: 9px 16px; font-size: 14px; font-weight: 600;
   cursor: pointer; white-space: nowrap;
 }
-.start-workout-btn:hover { opacity: .88; }
+@media (hover: hover) { .start-workout-btn:hover { opacity: .88; } }
 
 /* ─── Calendar strip ──────────────────────────────────────────── */
 .workout-cal-strip {
@@ -115,7 +115,7 @@
   padding: 14px 16px; cursor: pointer;
   transition: background .1s;
 }
-.workout-card-main:hover { background: var(--bg-tertiary); }
+@media (hover: hover) { .workout-card-main:hover { background: var(--bg-tertiary); } }
 
 .workout-card-emoji { font-size: 22px; line-height: 1; }
 .workout-card-info  { flex: 1; min-width: 0; }
@@ -156,7 +156,7 @@
   padding: 5px 12px; font-size: 12px;
   cursor: pointer; margin-top: 10px;
 }
-.workout-delete-btn:hover { background: rgba(255,69,58,.08); }
+@media (hover: hover) { .workout-delete-btn:hover { background: rgba(255,69,58,.08); } }
 
 /* ─── Empty states ────────────────────────────────────────────── */
 .workouts-empty-today {
@@ -215,7 +215,7 @@
   padding: 11px 28px; font-size: 14px; font-weight: 500;
   cursor: pointer; width: 220px;
 }
-.workouts-first-empty-secondary:hover { border-color: var(--accent); color: var(--link); }
+@media (hover: hover) { .workouts-first-empty-secondary:hover { border-color: var(--accent); color: var(--link); } }
 
 /* Rainbow treatment — matches the app's brand gradient used elsewhere. */
 .workouts-first-empty-icon {
@@ -238,7 +238,7 @@
   border: 1px solid transparent;
   color: var(--text-primary);
 }
-.workouts-first-empty-secondary:hover { color: var(--text-primary); }
+@media (hover: hover) { .workouts-first-empty-secondary:hover { color: var(--text-primary); } }
 
 /* ─── Log Modal ───────────────────────────────────────────────── */
 /* z-index must clear the floating bottom nav (also z-index: 100 —
@@ -347,7 +347,7 @@
   color: var(--text-secondary); border-radius: 8px;
   padding: 5px 10px; font-size: 12px; cursor: pointer;
 }
-.add-exercise-btn:hover { border-color: var(--accent); color: var(--link); }
+@media (hover: hover) { .add-exercise-btn:hover { border-color: var(--accent); color: var(--link); } }
 
 .exercises-empty-btn {
   display: flex; align-items: center; justify-content: center; gap: 6px;
@@ -356,7 +356,7 @@
   color: var(--text-tertiary); border-radius: 10px;
   padding: 14px; font-size: 14px; cursor: pointer;
 }
-.exercises-empty-btn:hover { border-color: var(--accent); color: var(--link); }
+@media (hover: hover) { .exercises-empty-btn:hover { border-color: var(--accent); color: var(--link); } }
 
 /* Exercise block */
 .exercise-block {
@@ -373,7 +373,7 @@
 .exercise-remove {
   background: none; border: none; cursor: pointer; color: var(--text-tertiary); padding: 2px;
 }
-.exercise-remove:hover { color: var(--red); }
+@media (hover: hover) { .exercise-remove:hover { color: var(--red); } }
 .exercise-notes-input {
   background: var(--bg-secondary); border: 1px solid var(--border);
   color: var(--text-secondary); border-radius: 8px;
@@ -404,7 +404,7 @@
   background: none; border: none; cursor: pointer; color: var(--text-tertiary);
   padding: 2px; margin-left: 2px;
 }
-.set-remove:hover { color: var(--red); }
+@media (hover: hover) { .set-remove:hover { color: var(--red); } }
 /* A real small pill, not bare text with zero padding/border-radius — the
    latter made the global press-glow ring (box-shadow following this
    element's own box exactly) render as a tight, sharp-cornered rectangle
@@ -525,7 +525,7 @@
   color: var(--red); border-radius: 8px;
   padding: 5px 12px; font-size: 12px; cursor: pointer;
 }
-.wc-delete-btn:hover { background: rgba(255,69,58,.08); }
+@media (hover: hover) { .wc-delete-btn:hover { background: rgba(255,69,58,.08); } }
 
 .workout-notes-view {
   font-size: 13px; color: var(--text-secondary);
@@ -587,7 +587,7 @@
   padding: 8px 12px; font-size: 13px; cursor: pointer; width: 100%;
   transition: border-color .15s, color .15s;
 }
-.log-add-cardio-btn:hover { border-color: var(--accent); color: var(--link); }
+@media (hover: hover) { .log-add-cardio-btn:hover { border-color: var(--accent); color: var(--link); } }
 
 /* Calorie preview */
 .log-cal-preview {
@@ -610,7 +610,7 @@
   background: none; border: none; color: var(--text-tertiary);
   font-size: 12px; cursor: pointer; padding: 2px 6px; flex-shrink: 0;
 }
-.exercise-remove-btn:hover { color: var(--red); }
+@media (hover: hover) { .exercise-remove-btn:hover { color: var(--red); } }
 .exercise-block-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
 
 .set-eq-picker { display: flex; gap: 3px; flex-wrap: wrap; flex-basis: 100%; padding-left: 20px; }
@@ -744,7 +744,7 @@
   display: flex; align-items: center; justify-content: center;
   cursor: pointer; color: var(--text-secondary); flex-shrink: 0;
 }
-.week-cal-nav:hover:not(:disabled) { color: var(--text-primary); }
+@media (hover: hover) { .week-cal-nav:hover:not(:disabled) { color: var(--text-primary); } }
 .week-cal-nav--edge { margin-top: 1px; }
 .week-cal-nav:disabled { opacity: 0.35; cursor: default; }
 .week-cal-range { font-size: 14px; font-weight: 600; color: var(--text-primary); }
@@ -771,7 +771,7 @@
    silently wiping its ring, while navigating via the arrow buttons never
    hovers the date tile itself and so never ran into it — exactly the
    "ring shows via arrows but not direct taps" behavior reported. */
-.week-cal-day:hover { background-color: var(--bg-tertiary); }
+@media (hover: hover) { .week-cal-day:hover { background-color: var(--bg-tertiary); } }
 .week-cal-day:focus-visible { outline: none; }
 /* Rainbow gradient-ring border, same technique used everywhere else in the
    app for an active/selected state — replaces a flat orange border, and
@@ -796,7 +796,7 @@
   border-radius: 6px; padding: 3px 8px; font-size: 11px;
   color: var(--text-tertiary); cursor: pointer;
 }
-.wcda-btn:hover { color: var(--text-primary); border-color: var(--accent); }
+@media (hover: hover) { .wcda-btn:hover { color: var(--text-primary); border-color: var(--accent); } }
 .wcda-btn--paste { color: var(--link); border-color: var(--accent); background: var(--purple-dim); }
 
 /* ─── Workout type cards ──────────────────────────────────────── */
@@ -808,7 +808,7 @@
   cursor: pointer; transition: border-color .15s, background .15s;
   text-align: center;
 }
-.log-type-card:hover { border-color: var(--text-tertiary); }
+@media (hover: hover) { .log-type-card:hover { border-color: var(--text-tertiary); } }
 .log-type-card--on { border-color: var(--purple); background: var(--purple-dim); }
 .log-type-card--on.log-type-card--cardio { border-color: var(--green); background: var(--green-dim); }
 .log-type-card-icon  { font-size: 32px; line-height: 1; }
@@ -837,7 +837,7 @@
   border-radius: 8px; padding: 6px 12px; font-size: 12px;
   color: var(--text-secondary); cursor: pointer;
 }
-.log-tmpl-btn:hover { border-color: var(--accent); color: var(--link); }
+@media (hover: hover) { .log-tmpl-btn:hover { border-color: var(--accent); color: var(--link); } }
 
 .log-template-list { display: flex; flex-direction: column; gap: 6px; }
 .log-template-item {
@@ -846,7 +846,7 @@
   border-radius: 10px; padding: 10px 14px; cursor: pointer;
   transition: border-color .12s;
 }
-.log-template-item:hover { border-color: var(--accent); }
+@media (hover: hover) { .log-template-item:hover { border-color: var(--accent); } }
 .log-tmpl-name { font-size: 14px; font-weight: 600; color: var(--text-primary); }
 .log-tmpl-meta { font-size: 12px; color: var(--text-tertiary); }
 .log-tmpl-empty { font-size: 13px; color: var(--text-tertiary); text-align: center; padding: 8px; }
@@ -930,8 +930,8 @@
   color: var(--text-secondary); border-radius: 8px;
   padding: 5px 12px; font-size: 12px; cursor: pointer;
 }
-.wc-action-btn:hover { border-color: var(--accent); color: var(--link); }
-.wc-action-btn--del:hover { border-color: var(--red); color: var(--red); }
+@media (hover: hover) { .wc-action-btn:hover { border-color: var(--accent); color: var(--link); } }
+@media (hover: hover) { .wc-action-btn--del:hover { border-color: var(--red); color: var(--red); } }
 
 /* ─── Type pill colors ────────────────────────────────────────── */
 .workout-type-pill--lifting { background: var(--purple-dim); color: var(--purple); }
@@ -954,8 +954,8 @@
   border-radius: 7px; padding: 4px 10px; font-size: 12px;
   color: var(--text-secondary); cursor: pointer;
 }
-.tmpl-action-btn:hover { border-color: var(--accent); color: var(--link); }
-.tmpl-action-btn--del:hover { border-color: var(--red); color: var(--red); }
+@media (hover: hover) { .tmpl-action-btn:hover { border-color: var(--accent); color: var(--link); } }
+@media (hover: hover) { .tmpl-action-btn--del:hover { border-color: var(--red); color: var(--red); } }
 .template-exercises { display: flex; flex-direction: column; gap: 4px; }
 .tmpl-exercise-row {
   display: flex; align-items: baseline; gap: 8px;
@@ -1036,13 +1036,13 @@
   background: none; border: none; color: var(--text-tertiary); cursor: pointer; padding: 4px;
   flex-shrink: 0;
 }
-.tmpl-ex-remove:hover { color: var(--red); }
+@media (hover: hover) { .tmpl-ex-remove:hover { color: var(--red); } }
 .tmpl-add-ex-btn {
   background: none; border: 1px dashed var(--border);
   border-radius: 10px; padding: 8px; font-size: 13px;
   color: var(--text-tertiary); cursor: pointer; width: 100%;
 }
-.tmpl-add-ex-btn:hover { border-color: var(--accent); color: var(--link); }
+@media (hover: hover) { .tmpl-add-ex-btn:hover { border-color: var(--accent); color: var(--link); } }
 .tmpl-empty {
   text-align: center; padding: 60px 20px;
   display: flex; flex-direction: column; align-items: center; gap: 12px;
@@ -1068,7 +1068,7 @@
   border-radius: 10px; padding: 9px 14px; font-size: 14px; font-weight: 600;
   cursor: pointer; white-space: nowrap;
 }
-.tmpl-import-btn:hover { background: color-mix(in srgb, var(--purple-dim) 70%, var(--purple) 15%); }
+@media (hover: hover) { .tmpl-import-btn:hover { background: color-mix(in srgb, var(--purple-dim) 70%, var(--purple) 15%); } }
 
 .import-tabs {
   display: flex; gap: 4px; padding: 0 20px 12px; border-bottom: 1px solid var(--border-subtle);
@@ -1172,7 +1172,7 @@
   background: none; border: 1px dashed var(--border); border-radius: 8px;
   padding: 8px; font-size: 12px; color: var(--text-tertiary); cursor: pointer; width: 100%;
 }
-.import-add-ex-btn:hover { border-color: var(--accent); color: var(--link); }
+@media (hover: hover) { .import-add-ex-btn:hover { border-color: var(--accent); color: var(--link); } }
 
 .import-add-day-btn {
   display: flex; align-items: center; justify-content: center; gap: 6px;
@@ -1229,7 +1229,7 @@
   margin-bottom: 6px;
   width: 100%; text-align: left; cursor: pointer;
 }
-.workout-history-card:hover { filter: brightness(1.12); }
+@media (hover: hover) { .workout-history-card:hover { filter: brightness(1.12); } }
 
 .workout-history-emoji {
   font-size: 20px; line-height: 1; flex-shrink: 0;
@@ -1349,7 +1349,7 @@
   transition: background .12s;
 }
 
-.log-rest-btn:hover { background: var(--bg-elevated); }
+@media (hover: hover) { .log-rest-btn:hover { background: var(--bg-elevated); } }
 .log-rest-btn--active { background: var(--purple-dim); color: var(--link); border-color: rgba(255,159,10,0.3); }
 
 /* ─── Flattened lifting-day view (individual exercise boxes, no collapse) ── */
@@ -1368,8 +1368,8 @@
   background: none; border: 1px solid var(--border);
   color: var(--text-secondary); border-radius: 8px; cursor: pointer;
 }
-.wc-icon-btn:hover { border-color: var(--accent); color: var(--link); }
-.wc-icon-btn--del:hover { border-color: var(--red); color: var(--red); }
+@media (hover: hover) { .wc-icon-btn:hover { border-color: var(--accent); color: var(--link); } }
+@media (hover: hover) { .wc-icon-btn--del:hover { border-color: var(--red); color: var(--red); } }
 
 .wc-timer-picker-wrap { position: relative; }
 
@@ -1408,7 +1408,7 @@
   white-space: nowrap;
   text-align: right;
 }
-.wc-timer-preset:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+@media (hover: hover) { .wc-timer-preset:hover { background: var(--bg-tertiary); color: var(--text-primary); } }
 
 .wc-icon-btn--timer-active {
   width: auto;
@@ -1427,7 +1427,7 @@
   color: var(--text-tertiary); border-radius: 8px;
   padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
 }
-.add-break-btn:hover { border-color: var(--text-secondary); color: var(--text-secondary); }
+@media (hover: hover) { .add-break-btn:hover { border-color: var(--text-secondary); color: var(--text-secondary); } }
 
 /* ─── Drag-to-reorder ──────────────────────────────────────────── */
 
@@ -1452,7 +1452,7 @@
   margin-left: auto; background: none; border: none;
   color: var(--text-tertiary); cursor: pointer; padding: 2px;
 }
-.break-marker-remove:hover { color: var(--red); }
+@media (hover: hover) { .break-marker-remove:hover { color: var(--red); } }
 
 /* ─── Template modal: dual Save-as-Template / Use-Once footer ──────── */
 

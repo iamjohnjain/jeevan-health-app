@@ -230,7 +230,7 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.pci-date-btn:hover { border-color: var(--accent); }
+@media (hover: hover) { .pci-date-btn:hover { border-color: var(--accent); } }
 .pci-date-vs {
   color: var(--text-tertiary);
   font-size: 12px;
@@ -414,11 +414,7 @@
    white text glow instead of the default rainbow press ring, so there are
    never two rainbow rings side by side. The rainbow ring only appears once
    the option is actually selected. */
-.wpr-mode-toggle button:active::after,
-.pci-mode-toggle button:active::after,
-.pci-chip:active::after {
-  content: none !important;
-}
+
 .wpr-mode-toggle button:not(.wpr-mode-active):active,
 .pci-mode-toggle button:not(.pci-mode-active):active,
 .pci-chip:not(.pci-chip--active):active {

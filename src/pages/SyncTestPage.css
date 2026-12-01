@@ -162,7 +162,7 @@
   cursor: pointer;
   transition: background .12s;
 }
-.btn-refresh:not(:disabled):hover { background: var(--bg-tertiary); }
+@media (hover: hover) { .btn-refresh:not(:disabled):hover { background: var(--bg-tertiary); } }
 .btn-refresh:disabled { opacity: .5; cursor: default; }
 
 .spin { animation: spin .9s linear infinite; }

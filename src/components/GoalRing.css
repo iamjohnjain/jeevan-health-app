@@ -146,7 +146,7 @@
   cursor: pointer;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
-.goal-ring-cta:hover { opacity: .88; }
+@media (hover: hover) { .goal-ring-cta:hover { opacity: .88; } }
 
 /* Stats row */
 

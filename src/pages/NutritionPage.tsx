@@ -103,7 +103,6 @@ function WeekStreakBar({ dates, logged, today, streak, viewDate, onSelectDate }:
             <button
               key={d}
               className="week-streak-day"
-              data-no-press-glow
               onClick={() => onSelectDate(d)}
               aria-label={d}
             >
@@ -546,7 +545,7 @@ function AiMealTab({ onLogged, onFallbackToManual }: {
             </button>
           )}
         </div>
-        <button className="ai-estimate-btn" data-no-press-glow onClick={handleEstimate} disabled={!description.trim() || status === 'loading'}>
+        <button className="ai-estimate-btn" onClick={handleEstimate} disabled={!description.trim() || status === 'loading'}>
           {status === 'loading'
             ? <><Loader2 size={15} className="ai-spin" /> Estimating…</>
             : <><Calculator size={15} /> Estimate Nutrition</>}
@@ -576,7 +575,7 @@ function AiMealTab({ onLogged, onFallbackToManual }: {
           <MealReviewList items={items} onUpdate={updateItem} onRemove={removeItem} onRefine={refineItem} />
           <div className="ai-review-actions">
             <button className="ai-describe-back" onClick={reset}>Start Over</button>
-            <button className="add-modal-save" data-no-press-glow onClick={() => onLogged(items.map(it => ({
+            <button className="add-modal-save" onClick={() => onLogged(items.map(it => ({
               food: it.food, calories: it.calories, proteinG: it.proteinG, carbsG: it.carbsG, fatG: it.fatG,
               quantity: `${it.qtyNum} ${it.qtyUnit}`,
             })))}>
@@ -704,7 +703,7 @@ function PhotoMealTab({ onLogged, onFallbackToManual, autoOpen }: {
         <p className="ai-describe-hint">
           Snap a photo of your food, a receipt, or a barcode — it figures out which and estimates nutrition.
         </p>
-        <button className="ai-estimate-btn ai-photo-btn" data-no-press-glow onClick={() => setShowCamera(true)} disabled={busy}>
+        <button className="ai-estimate-btn ai-photo-btn" onClick={() => setShowCamera(true)} disabled={busy}>
           {busy
             ? <><Loader2 size={15} className="ai-spin" /> {status === 'scanning' ? 'Checking for a barcode…' : 'Analyzing photo…'}</>
             : <><Camera size={16} /> Take a Photo</>}
@@ -735,7 +734,7 @@ function PhotoMealTab({ onLogged, onFallbackToManual, autoOpen }: {
           <MealReviewList items={items} onUpdate={updateItem} onRemove={removeItem} onRefine={refineItem} />
           <div className="ai-review-actions">
             <button className="ai-describe-back" onClick={() => { reset(); setShowCamera(true) }}>Retake</button>
-            <button className="add-modal-save" data-no-press-glow onClick={() => onLogged(items.map(it => ({
+            <button className="add-modal-save" onClick={() => onLogged(items.map(it => ({
               food: it.food, calories: it.calories, proteinG: it.proteinG, carbsG: it.carbsG, fatG: it.fatG,
               quantity: `${it.qtyNum} ${it.qtyUnit}`,
             })))}>
@@ -821,7 +820,7 @@ function QuickLogTab({ onLogged }: {
           </div>
         </div>
       </div>
-      <button className="add-modal-save" data-no-press-glow onClick={handleLog} disabled={!calories}>
+      <button className="add-modal-save" onClick={handleLog} disabled={!calories}>
         <Check size={15} /> Log Entry
       </button>
     </div>
@@ -961,7 +960,7 @@ function EntryModal({ date, mealIds, mealLabels, existing, defaultMealId, onClos
 
         <div className="add-modal-meal-tabs">
           {mealIds.map((id, i) => (
-            <button key={id} className={`meal-tab ${mealId === id ? 'active' : ''}`} onClick={() => chooseMealId(id)} data-no-press-glow>
+            <button key={id} className={`meal-tab ${mealId === id ? 'active' : ''}`} onClick={() => chooseMealId(id)}>
               {mealLabels[i] ?? id}
             </button>
           ))}
@@ -1243,8 +1242,8 @@ function GoalEditModal({ goals, onSave, onClose }: {
           </div>
 
           <div className="add-modal-tabs">
-            <button data-no-press-glow className={mode === 'manual' ? 'active' : ''} onClick={() => setMode('manual')}>Set Macros</button>
-            <button data-no-press-glow className={mode === 'rate' ? 'active' : ''} onClick={() => setMode('rate')}>Weight-Loss Rate</button>
+            <button className={mode === 'manual' ? 'active' : ''} onClick={() => setMode('manual')}>Set Macros</button>
+            <button className={mode === 'rate' ? 'active' : ''} onClick={() => setMode('rate')}>Weight-Loss Rate</button>
           </div>
 
           <div className="add-modal-body goal-edit-body">
@@ -1455,7 +1454,7 @@ export default function NutritionPage() {
       <WeekStreakBar dates={thisWeekDates} logged={weekLogged} today={realToday} viewDate={viewDate} onSelectDate={setViewDate} streak={streak} />
 
       {milestone && (
-        <button type="button" className="streak-milestone" data-no-press-glow onClick={() => setMilestone(null)} aria-label="Dismiss">
+        <button type="button" className="streak-milestone" onClick={() => setMilestone(null)} aria-label="Dismiss">
           <span className="streak-milestone-num">{milestone}</span>
           <span className="streak-milestone-text"><strong>{milestone}-Day Streak</strong><span>{milestoneMessage(milestone)}</span></span>
         </button>

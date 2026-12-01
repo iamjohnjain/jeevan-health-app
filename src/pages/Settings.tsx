@@ -36,7 +36,6 @@ function Segmented<T extends string>({ options, value, onChange, label }: {
           type="button"
           role="radio"
           aria-checked={value === o.id}
-          data-no-press-glow
           className={`jset-seg-btn ${value === o.id ? 'jset-seg-btn--on' : ''}`}
           onClick={() => onChange(o.id)}
         >{o.label}</button>
@@ -337,7 +336,6 @@ export default function Settings() {
               </button>
               <button
                 className="settings-confirm-go"
-                data-no-press-glow
                 onClick={() => { setShowSetupConfirm(false); navigate('/onboarding?edit=1') }}
               >
                 Continue Setup

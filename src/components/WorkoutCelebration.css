@@ -166,7 +166,7 @@
   color: #fff;
   border-color: transparent;
 }
-.wc-action-btn--primary:hover { opacity: 0.9; }
+@media (hover: hover) { .wc-action-btn--primary:hover { opacity: 0.9; } }
 .wc-action-btn:disabled { opacity: 0.6; }
 
 .wc-done-btn {

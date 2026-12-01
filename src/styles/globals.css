@@ -110,7 +110,8 @@
      position only, so the top and bottom edges always match. */
   /* Inline-action ink + status colors (light mode deepens these). */
   --ring-track: rgba(255, 255, 255, 0.10);
-  --link: #C9B8FF;
+  --link: #FFFFFF;
+  --chart-chip-glass: rgba(255, 255, 255, 0.10);
   --status-ok: #5EE0C2;
   --status-warn: #FFB27A;
   --on-surface-shadow: none;
@@ -211,7 +212,8 @@
     --purple: #7B45D8;
     --teal: #0B8577;
     --pink: #CF3F66;
-    --link: #6A3DD1;
+    --link: var(--text-primary);
+    --chart-chip-glass: rgba(255, 255, 255, 0.72);
     --status-ok: #0A7D67;
     --status-warn: #B4500F;
     --shadow-elevated: 0 4px 16px rgba(20,16,10,0.12), 0 1px 4px rgba(20,16,10,0.08);
@@ -258,7 +260,8 @@
     --purple: #7B45D8;
     --teal: #0B8577;
     --pink: #CF3F66;
-    --link: #6A3DD1;
+    --link: var(--text-primary);
+    --chart-chip-glass: rgba(255, 255, 255, 0.72);
     --status-ok: #0A7D67;
     --status-warn: #B4500F;
   --shadow-elevated: 0 4px 16px rgba(20,16,10,0.12), 0 1px 4px rgba(20,16,10,0.08);
@@ -429,9 +432,20 @@ button:not(:disabled):active,
 button:not(:disabled):active *,
 [role="button"]:not([aria-disabled="true"]):active,
 [role="button"]:not([aria-disabled="true"]):active * {
-  color: var(--press-text) !important;
   text-shadow: 0 0 10px var(--press-glow);
 }
+/* Dark mode: pressed text turns white. Light mode keeps each control's own
+   ink (white stays white on gradient buttons, dark stays dark on cards). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) button:not(:disabled):active,
+  :root:not([data-theme="light"]) button:not(:disabled):active *,
+  :root:not([data-theme="light"]) [role="button"]:not([aria-disabled="true"]):active,
+  :root:not([data-theme="light"]) [role="button"]:not([aria-disabled="true"]):active * { color: #fff !important; }
+}
+:root[data-theme="dark"] button:not(:disabled):active,
+:root[data-theme="dark"] button:not(:disabled):active *,
+:root[data-theme="dark"] [role="button"]:not([aria-disabled="true"]):active,
+:root[data-theme="dark"] [role="button"]:not([aria-disabled="true"]):active * { color: #fff !important; }
 button:not(:disabled):active svg,
 [role="button"]:not([aria-disabled="true"]):active svg {
   filter: drop-shadow(0 0 4px var(--press-glow));

@@ -203,9 +203,9 @@
   font-weight: 600;
   cursor: pointer;
 }
-.lightbox-edit-btn:hover { background: rgba(255, 255, 255, 0.14); }
+@media (hover: hover) { .lightbox-edit-btn:hover { background: rgba(255, 255, 255, 0.14); } }
 .lightbox-edit-btn--delete { border-color: rgba(242, 84, 91, 0.4); color: #F2545B; }
-.lightbox-edit-btn--delete:hover { background: rgba(242, 84, 91, 0.14); }
+@media (hover: hover) { .lightbox-edit-btn--delete:hover { background: rgba(242, 84, 91, 0.14); } }
 
 .lightbox-delete-confirm-text {
   font-size: 13px;

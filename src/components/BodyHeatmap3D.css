@@ -73,7 +73,7 @@
   justify-content: center;
   min-height: 34px;
 }
-.bh3d-quickselect-btn:hover { color: var(--text-primary); background: var(--bg-card-hover); }
+@media (hover: hover) { .bh3d-quickselect-btn:hover { color: var(--text-primary); background: var(--bg-card-hover); } }
 .bh3d-quickselect-btn--active {
   color: var(--link);
   background: var(--purple-dim);

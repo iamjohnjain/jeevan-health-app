@@ -60,7 +60,7 @@
   flex-shrink: 0;
 }
 
-.ob-back-btn:hover { background: rgba(255,255,255,0.1); }
+@media (hover: hover) { .ob-back-btn:hover { background: rgba(255,255,255,0.1); } }
 
 .ob-progress-track {
   flex: 1;
@@ -408,7 +408,7 @@
 }
 
 .ob-cta--full { width: 100%; }
-.ob-cta:hover:not(:disabled) { opacity: 0.88; }
+@media (hover: hover) { .ob-cta:hover:not(:disabled) { opacity: 0.88; } }
 .ob-cta:active:not(:disabled) { transform: scale(0.98); }
 .ob-cta:disabled { opacity: 0.38; cursor: default; }
 
@@ -424,7 +424,7 @@
   transition: color 0.12s;
 }
 
-.ob-skip:hover { color: var(--text-secondary); }
+@media (hover: hover) { .ob-skip:hover { color: var(--text-secondary); } }
 
 .ob-fine-print {
   font-size: 12px;
@@ -475,7 +475,7 @@
   cursor: pointer; padding: 0 0 8px;
   -webkit-tap-highlight-color: transparent;
 }
-.ob-auth-back:hover { color: var(--text-secondary); }
+@media (hover: hover) { .ob-auth-back:hover { color: var(--text-secondary); } }
 
 .ob-auth-form { display: flex; flex-direction: column; width: 100%; flex: 1; }
 
@@ -492,7 +492,7 @@
   transition: border-color 0.12s; width: 100%;
   -webkit-tap-highlight-color: transparent;
 }
-.ob-auth-btn:hover:not(:disabled) { border-color: rgba(255,255,255,0.25); }
+@media (hover: hover) { .ob-auth-btn:hover:not(:disabled) { border-color: rgba(255,255,255,0.25); } }
 .ob-auth-btn:disabled { opacity: 0.45; cursor: default; }
 
 .ob-auth-provider-icon { width: 20px; height: 20px; flex-shrink: 0; }
@@ -688,7 +688,7 @@
   display: flex; align-items: center; gap: 4px; flex-shrink: 0;
   transition: all 0.12s;
 }
-.ob-url-copy:hover { border-color: var(--accent); color: var(--link); }
+@media (hover: hover) { .ob-url-copy:hover { border-color: var(--accent); color: var(--link); } }
 .ob-url-copy--copied { border-color: var(--green); color: var(--green); }
 
 /* ─── Goals step ──────────────────────────────────────────────────────────── */

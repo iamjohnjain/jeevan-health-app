@@ -52,7 +52,7 @@
   cursor: pointer;
   transition: background 0.15s;
 }
-.profile-modal-close:hover { background: rgba(255,255,255,0.12); color: var(--text-primary); }
+@media (hover: hover) { .profile-modal-close:hover { background: rgba(255,255,255,0.12); color: var(--text-primary); } }
 
 .profile-modal-body {
   padding: 20px 24px;
@@ -85,7 +85,7 @@
   overflow: hidden;
   transition: border-color 0.2s;
 }
-.profile-edit-avatar:hover { border-color: rgba(255,255,255,0.3); }
+@media (hover: hover) { .profile-edit-avatar:hover { border-color: rgba(255,255,255,0.3); } }
 
 .profile-edit-avatar-img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .profile-edit-avatar-letter { font-size: 26px; font-weight: 700; color: var(--text-secondary); }
@@ -98,7 +98,7 @@
   color: #fff;
   transition: opacity 0.2s;
 }
-.profile-edit-avatar:hover .profile-edit-avatar-overlay { opacity: 1; }
+@media (hover: hover) { .profile-edit-avatar:hover .profile-edit-avatar-overlay { opacity: 1; } }
 
 .profile-edit-avatar-x {
   position: absolute;
@@ -111,7 +111,7 @@
   display: flex; align-items: center; justify-content: center;
   cursor: pointer;
 }
-.profile-edit-avatar-x:hover { color: var(--text-primary); border-color: var(--border-strong); }
+@media (hover: hover) { .profile-edit-avatar-x:hover { color: var(--text-primary); border-color: var(--border-strong); } }
 
 .profile-edit-upload-btn {
   background: rgba(255,255,255,0.06);
@@ -121,7 +121,7 @@
   font-size: 12px; cursor: pointer;
   padding: 6px 10px;
 }
-.profile-edit-upload-btn:hover { background: rgba(255,255,255,0.1); }
+@media (hover: hover) { .profile-edit-upload-btn:hover { background: rgba(255,255,255,0.1); } }
 
 .profile-photo-menu {
   display: flex;
@@ -145,7 +145,7 @@
   border-radius: 8px;
   cursor: pointer;
 }
-.profile-photo-menu button:hover { background: rgba(255,255,255,0.06); }
+@media (hover: hover) { .profile-photo-menu button:hover { background: rgba(255,255,255,0.06); } }
 .profile-photo-menu-cancel { color: var(--text-tertiary) !important; font-weight: 500 !important; }
 
 .profile-edit-grid {
@@ -218,7 +218,7 @@
   padding: 8px 18px; font-size: 13px; font-weight: 600; cursor: pointer;
   transition: background 0.15s;
 }
-.profile-modal-cancel:hover { background: rgba(255,255,255,0.09); }
+@media (hover: hover) { .profile-modal-cancel:hover { background: rgba(255,255,255,0.09); } }
 
 .profile-modal-save {
   background: var(--gradient-brand); border: none; color: #fff;
@@ -227,7 +227,7 @@
   display: flex; align-items: center; gap: 6px;
   transition: opacity 0.2s;
 }
-.profile-modal-save:hover:not(:disabled) { opacity: 0.88; }
+@media (hover: hover) { .profile-modal-save:hover:not(:disabled) { opacity: 0.88; } }
 .profile-modal-save:disabled { opacity: 0.5; cursor: not-allowed; }
 
 

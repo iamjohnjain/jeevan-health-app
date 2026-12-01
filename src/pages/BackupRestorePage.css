@@ -149,7 +149,7 @@
   transition: opacity .15s, transform .1s;
 }
 
-.br-action-btn:hover:not(:disabled) { opacity: .85; }
+@media (hover: hover) { .br-action-btn:hover:not(:disabled) { opacity: .85; } }
 .br-action-btn:active:not(:disabled) { transform: scale(.98); }
 .br-action-btn:disabled { opacity: .4; cursor: default; }
 
@@ -403,7 +403,7 @@
 }
 
 .br-btn-confirm--destructive { background: var(--red); }
-.br-btn-confirm:hover { opacity: .85; }
+@media (hover: hover) { .br-btn-confirm:hover { opacity: .85; } }
 
 @media (max-width: 540px) {
   .br-card { padding: 18px 16px; }

@@ -245,7 +245,7 @@
   white-space: nowrap;
 }
 
-.brief-log-btn:hover { opacity: .75; }
+@media (hover: hover) { .brief-log-btn:hover { opacity: .75; } }
 
 .brief-log-btn--workout {
   background: var(--purple-dim);
@@ -530,7 +530,7 @@
 }
 
 .dash-focus-item:last-child { border-bottom: none; }
-.dash-focus-item:hover { background: rgba(255,255,255,0.03); }
+@media (hover: hover) { .dash-focus-item:hover { background: rgba(255,255,255,0.03); } }
 .dash-focus-item:active { background: rgba(255,255,255,0.06); }
 
 .dash-focus-emoji {
@@ -758,7 +758,7 @@
   width: fit-content;
   transition: background 0.15s;
 }
-.metric-log-btn:hover { background: rgba(166, 107, 245, 0.08); }
+@media (hover: hover) { .metric-log-btn:hover { background: rgba(166, 107, 245, 0.08); } }
 
 .dash-empty-state {
   grid-column: 1 / -1;
@@ -809,10 +809,10 @@
   transition: border-color .15s, color .15s;
   white-space: nowrap;
 }
-.today-status-item:hover { border-color: var(--accent); color: var(--text-primary); }
+@media (hover: hover) { .today-status-item:hover { border-color: var(--accent); color: var(--text-primary); } }
 .today-status-item--done { border-color: var(--green); color: var(--green); }
 .today-status-item--static { cursor: default; }
-.today-status-item--static:hover { border-color: var(--border); color: var(--text-secondary); }
+@media (hover: hover) { .today-status-item--static:hover { border-color: var(--border); color: var(--text-secondary); } }
 
 /* ─── Coach Notes Card ───────────────────────────────────────── */
 

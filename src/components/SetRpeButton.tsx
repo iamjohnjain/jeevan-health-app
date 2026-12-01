@@ -22,7 +22,6 @@ export default function SetRpeButton({ rpe, note, setLabel, onChange }: Props) {
       <button
         type="button"
         className={`rpe-chip ${has ? 'rpe-chip--set' : ''}`}
-        data-no-press-glow
         onClick={() => setOpen(true)}
         aria-label={rpe != null ? `RPE ${rpe}${note ? ', has note' : ''}. Edit` : 'Add RPE and note'}
       >
@@ -59,7 +58,6 @@ function RpeSheet({ rpe, note, setLabel, onSave, onClose }: {
         <div className="rpe-grid" role="radiogroup" aria-label="RPE">
           {RPE_OPTIONS.map(o => (
             <button key={o} type="button" role="radio" aria-checked={value === o}
-              data-no-press-glow
               className={`rpe-opt ${value === o ? 'rpe-opt--on' : ''}`}
               onClick={() => setValue(v => (v === o ? undefined : o))}>
               {o}
@@ -76,7 +74,7 @@ function RpeSheet({ rpe, note, setLabel, onSave, onClose }: {
         <div className="rpe-actions">
           <button type="button" className="rpe-clear"
             onClick={() => onSave({ rpe: undefined, note: undefined })}>Clear</button>
-          <button type="button" className="rpe-save" data-no-press-glow
+          <button type="button" className="rpe-save"
             onClick={() => onSave({ rpe: value, note: text.trim() || undefined })}>Save</button>
         </div>
       </div>

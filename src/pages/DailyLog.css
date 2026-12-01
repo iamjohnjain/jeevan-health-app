@@ -36,7 +36,7 @@
   flex-shrink: 0;
   transition: background 0.15s, color 0.15s;
 }
-.log-nav-btn:hover:not(:disabled) { background: var(--hover); color: var(--text-primary); }
+@media (hover: hover) { .log-nav-btn:hover:not(:disabled) { background: var(--hover); color: var(--text-primary); } }
 .log-nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
 .log-date-center { display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -75,7 +75,7 @@
   cursor: pointer;
   transition: background 0.15s;
 }
-.log-today-btn:hover { background: var(--hover); }
+@media (hover: hover) { .log-today-btn:hover { background: var(--hover); } }
 
 /* ─── Sections ───────────────────────────────────────────────────────────────── */
 
@@ -252,7 +252,7 @@
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
 }
-.log-rating-btn:hover { background: var(--hover); }
+@media (hover: hover) { .log-rating-btn:hover { background: var(--hover); } }
 .log-rating-btn.active {
   background: rgba(166, 107, 245, 0.15);
   border-color: rgba(166, 107, 245, 0.4);
@@ -303,6 +303,6 @@
   gap: 7px;
   transition: opacity 0.2s, background 0.2s;
 }
-.log-save-btn:hover:not(:disabled) { opacity: 0.85; }
+@media (hover: hover) { .log-save-btn:hover:not(:disabled) { opacity: 0.85; } }
 .log-save-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .log-save-btn--saved { background: var(--green); }

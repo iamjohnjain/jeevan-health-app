@@ -89,7 +89,7 @@ export default function DataSyncSettings() {
   return (
     <div className="settings-page jset-page">
       <header className="jset-title-block">
-        <button type="button" className="jset-back" data-no-press-glow onClick={() => navigate('/settings')}>
+        <button type="button" className="jset-back" onClick={() => navigate('/settings')}>
           <ChevronLeft size={16} /> Settings
         </button>
         <h1 className="page-title">Data &amp; Sync</h1>

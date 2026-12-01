@@ -213,7 +213,7 @@
   font-weight: 600;
   cursor: pointer;
 }
-.coach-workout-link:hover { border-color: var(--accent); }
+@media (hover: hover) { .coach-workout-link:hover { border-color: var(--accent); } }
 
 .coach-msg--tool {
   align-self: flex-start;
@@ -350,7 +350,7 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.coach-chat-attach-menu button:hover { background: var(--bg-card); }
+@media (hover: hover) { .coach-chat-attach-menu button:hover { background: var(--bg-card); } }
 
 .coach-chat-input-row {
   display: flex;

@@ -73,7 +73,7 @@
   cursor: pointer;
   transition: border-color 0.14s, transform 0.1s;
 }
-.avatar-option:hover  { transform: scale(1.04); }
+@media (hover: hover) { .avatar-option:hover  { transform: scale(1.04); } }
 .avatar-option--selected { transform: scale(1.06); }
 
 .avatar-option-emoji { font-size: 28px; line-height: 1; }

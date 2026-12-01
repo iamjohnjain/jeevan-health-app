@@ -152,7 +152,7 @@ function WorkoutDetailModal({ workout, onClose }: { workout: WorkoutSession; onC
               <Pencil size={14} /> Edit this workout
             </button>
             {exercises.length > 0 && (
-              <button className="wkh-detail-btn wkh-detail-btn--primary" data-no-press-glow onClick={() => setSavingTemplate(true)}>
+              <button className="wkh-detail-btn wkh-detail-btn--primary" onClick={() => setSavingTemplate(true)}>
                 <LayoutTemplate size={14} /> Save As Template
               </button>
             )}
@@ -170,7 +170,7 @@ function WorkoutDetailModal({ workout, onClose }: { workout: WorkoutSession; onC
                     placeholder="Template name"
                     autoFocus
                   />
-                  <button className="wkh-detail-btn wkh-detail-btn--primary" data-no-press-glow onClick={handleSaveTemplate} disabled={!templateName.trim()}>
+                  <button className="wkh-detail-btn wkh-detail-btn--primary" onClick={handleSaveTemplate} disabled={!templateName.trim()}>
                     Save
                   </button>
                 </>
@@ -263,7 +263,7 @@ export default function WorkoutHistoryPage() {
         const totalSessions = group.dates.reduce((n, d) => n + d.workouts.length, 0)
         return (
           <div key={group.key} className="workout-history-month">
-            <button className="workout-history-month-header" data-no-press-glow onClick={() => toggleMonth(group.key)}>
+            <button className="workout-history-month-header" onClick={() => toggleMonth(group.key)}>
               <span className="workout-history-month-label">{group.label}</span>
               <span className="workout-history-month-count">{totalSessions} session{totalSessions !== 1 ? 's' : ''}</span>
               <ChevronDown

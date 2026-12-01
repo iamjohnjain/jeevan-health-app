@@ -327,7 +327,7 @@ code {
   padding: 0;
 }
 
-.preview-samples-toggle:hover { text-decoration: underline; }
+@media (hover: hover) { .preview-samples-toggle:hover { text-decoration: underline; } }
 
 .preview-samples-table {
   margin-top: 10px;
@@ -392,7 +392,7 @@ code {
   cursor: pointer;
   transition: background 0.18s;
 }
-.btn-confirm:hover { opacity: .88; }
+@media (hover: hover) { .btn-confirm:hover { opacity: .88; } }
 
 .btn-back {
   display: flex;
@@ -408,7 +408,7 @@ code {
   cursor: pointer;
   transition: background 0.18s;
 }
-.btn-back:hover { background: rgba(255,255,255,0.11); }
+@media (hover: hover) { .btn-back:hover { background: rgba(255,255,255,0.11); } }
 
 .btn-text {
   background: none;
@@ -418,7 +418,7 @@ code {
   font-weight: 500;
   cursor: pointer;
 }
-.btn-text:hover { text-decoration: underline; }
+@media (hover: hover) { .btn-text:hover { text-decoration: underline; } }
 
 /* Done screen */
 .import-done {

@@ -269,7 +269,7 @@ function EditModal({ initial, onClose, onSave }: EditModalProps) {
 
         <div className="profile-modal-footer">
           <button className="profile-modal-cancel" onClick={onClose}>Cancel</button>
-          <button className="profile-modal-save" data-no-press-glow onClick={handleSave} disabled={saving}>
+          <button className="profile-modal-save" onClick={handleSave} disabled={saving}>
             <Check size={15} /> {saving ? 'Saving…' : 'Save Profile'}
           </button>
         </div>
@@ -357,7 +357,7 @@ export default function Profile() {
       )}
 
       <div className="jpro-top">
-        <button type="button" className="jpro-pill jpro-pill--ring" data-no-press-glow onClick={() => navigate('/settings')}>
+        <button type="button" className="jpro-pill jpro-pill--ring" onClick={() => navigate('/settings')}>
           <Settings size={17} /> Settings
         </button>
         {mode === 'guest' ? (
@@ -376,7 +376,7 @@ export default function Profile() {
           <div className="jpro-avatar">
             <AvatarDisplay name={name} avatarId={profileData?.avatarId} photoDataUrl={profileData?.photoDataUrl} size="lg" />
           </div>
-          <button type="button" className="jpro-camera" data-no-press-glow aria-label="Change photo" onClick={() => setEditing(true)}>
+          <button type="button" className="jpro-camera" aria-label="Change photo" onClick={() => setEditing(true)}>
             <Camera size={15} strokeWidth={2.2} />
           </button>
         </div>
@@ -389,7 +389,7 @@ export default function Profile() {
             {activity && <span className="jpro-chip">{activity}</span>}
           </div>
         )}
-        <button type="button" className="jpro-edit" data-no-press-glow onClick={() => setEditing(true)}>Edit Profile</button>
+        <button type="button" className="jpro-edit" onClick={() => setEditing(true)}>Edit Profile</button>
       </section>
 
       {stats.length > 0 && (

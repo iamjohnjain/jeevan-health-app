@@ -75,7 +75,7 @@
   cursor: pointer;
   transition: background 0.15s;
 }
-.settings-row--clickable:hover { background: var(--bg-card-hover); }
+@media (hover: hover) { .settings-row--clickable:hover { background: var(--bg-card-hover); } }
 
 .settings-row--destructive .settings-row-label { color: var(--red); }
 
@@ -305,7 +305,7 @@
   transition: background 0.12s;
 }
 
-.settings-confirm-cancel:hover { background: var(--bg-card-hover); }
+@media (hover: hover) { .settings-confirm-cancel:hover { background: var(--bg-card-hover); } }
 
 .settings-confirm-go {
   flex: 1;
@@ -320,7 +320,7 @@
   transition: opacity 0.12s;
 }
 
-.settings-confirm-go:hover { opacity: 0.88; }
+@media (hover: hover) { .settings-confirm-go:hover { opacity: 0.88; } }
 
 /* ═══ Settings revamp (design A: grouped cards) ═══════════════════════════
    Dark cards, avatar-gradient icon tiles, rainbow-ring selected segments.
@@ -433,7 +433,7 @@
   background: none; border: none; border-radius: 0; text-align: left;
   font: inherit; color: var(--text-primary); cursor: pointer;
 }
-.jset-row:hover { background: var(--bg-card-hover); }
+@media (hover: hover) { .jset-row:hover { background: var(--bg-card-hover); } }
 /* Rows inside a rounded grouped card: same ring + white-glow press as every
    other button, but drawn just INSIDE the row (the card clips anything
    outside) and with no shrink (which pulled the row off the card edges).
@@ -484,7 +484,7 @@
   height: 1px; background: var(--border-subtle);
 }
 .jset-row--static { cursor: default; }
-.jset-row--static:hover { background: none; }
+@media (hover: hover) { .jset-row--static:hover { background: none; } }
 .jset-row-value { font-size: 13px; color: var(--text-secondary); text-align: right; max-width: 52%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jset-tile--danger { background: rgba(255, 99, 99, 0.16); color: #FF7A7A; box-shadow: none; }
 .jset-row-label--danger { color: #FF7A7A; }

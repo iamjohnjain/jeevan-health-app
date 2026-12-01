@@ -74,7 +74,7 @@
 }
 
 .ds-card-row:last-child { border-bottom: none; }
-.ds-card-row:hover { background: rgba(255,255,255,0.025); }
+@media (hover: hover) { .ds-card-row:hover { background: rgba(255,255,255,0.025); } }
 
 .ds-card-info {
   display: flex;

@@ -38,7 +38,7 @@
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
-.nutr-date-nav-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+@media (hover: hover) { .nutr-date-nav-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); } }
 
 .nutr-date-nav-label {
   font-size: 0.86rem;
@@ -57,7 +57,7 @@
   padding: 4px 8px;
   border-radius: 8px;
 }
-.nutr-date-nav-today:hover { background: var(--bg-tertiary); }
+@media (hover: hover) { .nutr-date-nav-today:hover { background: var(--bg-tertiary); } }
 
 /* ─── Weekly streak bar ───────────────────────────────────────── */
 .week-streak-bar {
@@ -387,7 +387,7 @@
   padding: 10px 28px; font-size: 14px; font-weight: 500;
   cursor: pointer; width: 220px;
 }
-.nutrition-first-empty-secondary:hover { border-color: var(--green); color: var(--green); }
+@media (hover: hover) { .nutrition-first-empty-secondary:hover { border-color: var(--green); color: var(--green); } }
 
 /* Rainbow treatment — matches the app's brand gradient used elsewhere. */
 .nutrition-first-empty-icon {
@@ -410,7 +410,7 @@
   border: 1px solid transparent;
   color: var(--text-primary);
 }
-.nutrition-first-empty-secondary:hover { color: var(--text-primary); }
+@media (hover: hover) { .nutrition-first-empty-secondary:hover { color: var(--text-primary); } }
 
 /* ─── Meal sections ───────────────────────────────────────────── */
 .meal-section { margin-bottom: 20px; }
@@ -455,7 +455,7 @@
   from { opacity: 0; transform: translateY(6px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.food-entry:hover { background: var(--bg-card-hover); }
+@media (hover: hover) { .food-entry:hover { background: var(--bg-card-hover); } }
 .food-entry-info { flex: 1; min-width: 0; }
 .food-entry-name { font-size: 14px; font-weight: 500; color: var(--text-primary); display: block; }
 .food-entry-qty  { font-size: 11px; color: var(--text-tertiary); }
@@ -470,8 +470,8 @@
   color: var(--text-tertiary); padding: 4px;
   border-radius: 6px; transition: color .1s;
 }
-.food-entry-copy:hover { color: var(--link); }
-.food-entry-delete:hover { color: var(--red); }
+@media (hover: hover) { .food-entry-copy:hover { color: var(--link); } }
+@media (hover: hover) { .food-entry-delete:hover { color: var(--red); } }
 
 /* ─── Copy-to-meal sheet ───────────────────────────────────────── */
 
@@ -508,7 +508,7 @@
   padding: 12px; font-size: 15px; font-weight: 600; cursor: pointer;
   text-align: left;
 }
-.copy-meal-item:hover { background: var(--bg-card-hover); }
+@media (hover: hover) { .copy-meal-item:hover { background: var(--bg-card-hover); } }
 
 .meal-empty {
   /* No background/border of its own — .glass-row (globals.css) owns
@@ -681,7 +681,7 @@
   border: 1px solid var(--border); border-radius: 10px;
   padding: 10px 14px; cursor: pointer; transition: border-color .15s;
 }
-.quick-food-btn:hover { border-color: var(--accent); }
+@media (hover: hover) { .quick-food-btn:hover { border-color: var(--accent); } }
 .quick-food-name  { font-size: 14px; font-weight: 500; color: var(--text-primary); margin-bottom: 2px; }
 .quick-food-name-row { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
 .quick-food-name-row .quick-food-name { margin-bottom: 0; }
@@ -829,7 +829,7 @@
   background: var(--bg-secondary); border: 1px solid var(--border);
   color: var(--text-tertiary); cursor: pointer;
 }
-.ai-review-remove:hover { color: var(--red); border-color: var(--red); }
+@media (hover: hover) { .ai-review-remove:hover { color: var(--red); border-color: var(--red); } }
 
 .ai-review-refine-toggle {
   align-self: flex-start;
@@ -887,7 +887,7 @@
   color: var(--text-primary); border-radius: var(--r-full);
   padding: 7px 13px; font-size: 12.5px; cursor: pointer;
 }
-.ai-clarify-chip:hover { border-color: var(--accent); }
+@media (hover: hover) { .ai-clarify-chip:hover { border-color: var(--accent); } }
 .ai-clarify-chip:disabled { opacity: .5; cursor: default; }
 
 .ai-clarify-custom { display: flex; gap: 6px; align-items: center; }
@@ -903,7 +903,7 @@
   background: var(--bg-secondary); border: 1px solid var(--border);
   color: var(--text-secondary); cursor: pointer;
 }
-.ai-clarify-send:not(:disabled):hover { border-color: var(--accent); color: var(--link); }
+@media (hover: hover) { .ai-clarify-send:not(:disabled):hover { border-color: var(--accent); color: var(--link); } }
 .ai-clarify-mic:disabled, .ai-clarify-send:disabled { opacity: .4; cursor: default; }
 
 /* ─── Soft note (replaces a blocking error state) ────────────────── */

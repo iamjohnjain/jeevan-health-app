@@ -87,7 +87,7 @@
 .auth-btn:disabled { opacity: .5; cursor: default; }
 
 .auth-btn--apple { background: #fff; color: #000; border-color: transparent; }
-.auth-btn--apple:hover:not(:disabled) { background: #f2f2f2; }
+@media (hover: hover) { .auth-btn--apple:hover:not(:disabled) { background: #f2f2f2; } }
 
 .auth-btn--google { background: var(--bg-card); }
 /* Neutral, matching Google's button above it — Apple/Google keep their own
@@ -135,7 +135,7 @@
   transition: color .12s;
 }
 
-.auth-guest-btn:hover { color: var(--text-primary); }
+@media (hover: hover) { .auth-guest-btn:hover { color: var(--text-primary); } }
 
 .auth-guest-note {
   font-size: 11px;
@@ -260,7 +260,7 @@
   transition: opacity .12s;
 }
 
-.auth-submit-btn:hover:not(:disabled) { opacity: .88; }
+@media (hover: hover) { .auth-submit-btn:hover:not(:disabled) { opacity: .88; } }
 .auth-submit-btn:disabled { opacity: .5; cursor: default; }
 
 .auth-toggle-mode {

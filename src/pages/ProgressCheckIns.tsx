@@ -255,7 +255,7 @@ function VideoFrameCapture({ onFrame, onClose }: { onFrame: (blob: Blob) => void
           )}
           <div className="vfc-controls">
             {!recording ? (
-              <button className="vfc-record-btn" data-no-press-glow onClick={startRecording} disabled={!cameraReady}>
+              <button className="vfc-record-btn" onClick={startRecording} disabled={!cameraReady}>
                 {cameraReady ? 'Start Recording' : 'Starting camera…'}
               </button>
             ) : (
@@ -275,7 +275,7 @@ function VideoFrameCapture({ onFrame, onClose }: { onFrame: (blob: Blob) => void
             />
             <div className="vfc-scrub-row">
               <button onClick={() => stepFrame(-1)}>Prev</button>
-              <button className="vfc-capture-btn" data-no-press-glow onClick={captureCurrentFrame}>
+              <button className="vfc-capture-btn" onClick={captureCurrentFrame}>
                 <Camera size={16} /> Save This Frame
               </button>
               <button onClick={() => stepFrame(1)}>Next</button>
@@ -529,15 +529,15 @@ export default function CheckInsSection() {
       {mode === 'capture' && (
         <div className="pci-capture">
           <div className="pci-capture-actions">
-            <button className="pci-capture-btn" data-no-press-glow onClick={() => setShowCamera(true)}>
+            <button className="pci-capture-btn" onClick={() => setShowCamera(true)}>
               <Camera size={22} />
               <span>Take Photo</span>
             </button>
-            <button className="pci-capture-btn" data-no-press-glow onClick={() => setShowRecorder(true)}>
+            <button className="pci-capture-btn" onClick={() => setShowRecorder(true)}>
               <Video size={22} />
               <span>Record &amp; Pick Frames</span>
             </button>
-            <button className="pci-capture-btn" data-no-press-glow onClick={() => uploadInputRef.current?.click()}>
+            <button className="pci-capture-btn" onClick={() => uploadInputRef.current?.click()}>
               <Upload size={22} />
               <span>Upload</span>
             </button>

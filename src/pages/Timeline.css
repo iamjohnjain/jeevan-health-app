@@ -59,7 +59,7 @@
   margin-left: -1px;
 }
 
-.tl-event:hover { background: var(--bg-card); }
+@media (hover: hover) { .tl-event:hover { background: var(--bg-card); } }
 .tl-event:active { background: var(--bg-card-hover); }
 
 .tl-event-left {
@@ -211,7 +211,7 @@
   transition: opacity 0.15s;
 }
 
-.tl-empty-btn:hover { opacity: 0.85; }
+@media (hover: hover) { .tl-empty-btn:hover { opacity: 0.85; } }
 
 .tl-empty-btn--ghost {
   background: var(--bg-card);
@@ -236,7 +236,7 @@
   transition: background 0.15s;
 }
 
-.tl-load-more:hover { background: var(--bg-card-hover); }
+@media (hover: hover) { .tl-load-more:hover { background: var(--bg-card-hover); } }
 
 @media (prefers-reduced-motion: reduce) {
   .tl-skeleton-date,

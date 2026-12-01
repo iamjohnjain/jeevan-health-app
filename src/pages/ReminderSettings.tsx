@@ -41,7 +41,7 @@ export default function ReminderSettings() {
   return (
     <div className="jset-page">
       <header className="jset-title-block">
-        <button type="button" className="jset-back" data-no-press-glow onClick={() => navigate('/settings')}>
+        <button type="button" className="jset-back" onClick={() => navigate('/settings')}>
           <ChevronLeft size={16} /> Settings
         </button>
         <h1 className="page-title">Reminders</h1>
@@ -112,7 +112,7 @@ export default function ReminderSettings() {
             </div>
             <div className="rem-days" role="group" aria-label="Training days">
               {DAY_LETTERS.map((d, i) => (
-                <button key={i} type="button" data-no-press-glow aria-pressed={workoutDays.includes(i)}
+                <button key={i} type="button" aria-pressed={workoutDays.includes(i)}
                   className={`rem-day ${workoutDays.includes(i) ? 'rem-day--on' : ''}`}
                   onClick={() => {
                     const next = workoutDays.includes(i) ? workoutDays.filter(x => x !== i) : [...workoutDays, i].sort()

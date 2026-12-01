@@ -58,7 +58,7 @@
   text-align: left;
   transition: color .12s;
 }
-.sync-row:not(:disabled):hover { color: var(--text-primary); }
+@media (hover: hover) { .sync-row:not(:disabled):hover { color: var(--text-primary); } }
 .sync-row:disabled { cursor: default; }
 
 .sync-row-label { flex: 1; }
@@ -133,7 +133,7 @@
   color: var(--text-tertiary);
   cursor: pointer;
 }
-.sync-details-discard:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+@media (hover: hover) { .sync-details-discard:hover { background: var(--bg-card-hover); color: var(--text-primary); } }
 
 .sync-details-retry-all {
   width: 100%;
@@ -147,4 +147,4 @@
   cursor: pointer;
   margin-top: 2px;
 }
-.sync-details-retry-all:hover { background: var(--bg-card); }
+@media (hover: hover) { .sync-details-retry-all:hover { background: var(--bg-card); } }

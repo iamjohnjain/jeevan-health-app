@@ -16,7 +16,7 @@
 }
 .wsn-item span { overflow: hidden; text-overflow: ellipsis; }
 .wsn-item svg { flex-shrink: 0; }
-.wsn-item:hover { color: var(--text-primary); }
+@media (hover: hover) { .wsn-item:hover { color: var(--text-primary); } }
 /* Same gradient ring as the avatar/profile icon, instead of a flat blue fill.
    Horizontal variant (--gradient-brand-wide) — this tab is wide/short, where
    the default diagonal angle reads inconsistently between the top and

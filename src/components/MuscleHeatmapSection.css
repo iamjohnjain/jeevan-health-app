@@ -158,5 +158,9 @@
   font: inherit; font-size: 15px; font-weight: 600; text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.mh-date-input::-webkit-date-and-time-value { text-align: center; }
+.mh-date-input { line-height: 46px; padding: 0 10px; }
+/* iOS WebKit puts the date value in its own box with a top margin and
+   left alignment — reset both so the date sits dead-centre. */
+.mh-date-input::-webkit-date-and-time-value { text-align: center; margin: 0; line-height: 46px; }
+.mh-date-input::-webkit-datetime-edit { padding: 0; }
 .mh-date-input:focus { outline: none; border-color: rgba(166, 107, 245, 0.6); }
