@@ -46,7 +46,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.7px;
-  color: var(--accent);
+  color: var(--link);
   background: rgba(166, 107, 245, 0.1);
   padding: 3px 9px;
   border-radius: 99px;
@@ -75,7 +75,7 @@
 
 .rev-conf--high   { background: rgba(48,209,88,0.1);  color: var(--green);  }
 .rev-conf--medium { background: rgba(255,214,10,0.1); color: var(--yellow); }
-.rev-conf--low    { background: rgba(255,159,10,0.1); color: var(--accent); }
+.rev-conf--low    { background: rgba(255,159,10,0.1); color: var(--link); }
 
 /* Summary row */
 .review-card-summary {
@@ -197,7 +197,7 @@
 }
 
 .rev-highlight--win .rev-highlight-label     { color: var(--green); }
-.rev-highlight--challenge .rev-highlight-label { color: var(--accent); }
+.rev-highlight--challenge .rev-highlight-label { color: var(--link); }
 
 .rev-highlight-text {
   font-size: 13px;
@@ -217,7 +217,7 @@
 }
 
 .rev-rec-bullet {
-  color: var(--accent);
+  color: var(--link);
   flex-shrink: 0;
   font-weight: 600;
 }
@@ -263,7 +263,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.6px;
-  color: var(--accent);
+  color: var(--link);
 }
 
 .rev-pr-val {

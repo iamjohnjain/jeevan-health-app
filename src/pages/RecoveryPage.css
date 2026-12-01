@@ -103,7 +103,7 @@
   gap: 4px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--link);
   background: var(--purple-dim);
   border: none;
   border-radius: 8px;

@@ -64,7 +64,7 @@
   color: var(--text-secondary); cursor: pointer;
   transition: border-color .12s, color .12s;
 }
-.wpr-quick-chip:hover { border-color: var(--accent); color: var(--accent); }
+.wpr-quick-chip:hover { border-color: var(--accent); color: var(--link); }
 
 .wpr-loading { color: var(--text-tertiary); font-size: 14px; padding: 20px; }
 
@@ -81,7 +81,7 @@
   font-size: 14px; font-weight: 700; border-radius: 8px; padding: 4px 10px;
 }
 .wpr-improvement--up   { background: var(--green-dim); color: var(--green); }
-.wpr-improvement--down { background: var(--purple-dim);color: var(--accent);}
+.wpr-improvement--down { background: var(--purple-dim);color: var(--link);}
 
 .wpr-pr-row {
   display: flex; align-items: center; gap: 8px;
@@ -105,7 +105,7 @@
 .wpr-suggestion {
   display: flex; align-items: flex-start; gap: 8px;
   background: var(--purple-dim); border: 1px solid rgba(166,107,245,.2);
-  border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--accent);
+  border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--link);
   line-height: 1.4;
 }
 .wpr-sugg-icon { flex-shrink: 0; margin-top: 1px; }
@@ -134,7 +134,7 @@
   padding: 0 0 12px;
   cursor: pointer;
 }
-.wpr-back-to-all:hover { color: var(--accent); }
+.wpr-back-to-all:hover { color: var(--link); }
 
 .wpr-all-list-header-row {
   position: relative;
@@ -161,7 +161,7 @@
   color: var(--text-tertiary);
   cursor: pointer;
 }
-.wpr-e1rm-info-btn:hover { color: var(--accent); }
+.wpr-e1rm-info-btn:hover { color: var(--link); }
 
 .wpr-e1rm-info-popover {
   position: absolute;

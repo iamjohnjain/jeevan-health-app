@@ -67,7 +67,7 @@
 .log-today-btn {
   background: var(--card-bg);
   border: 1px solid var(--border);
-  color: var(--accent);
+  color: var(--link);
   border-radius: var(--r-full);
   padding: 5px 12px;
   font-size: 12px;
@@ -263,7 +263,7 @@
   font-weight: 700;
   color: var(--text-primary);
 }
-.log-rating-btn.active .log-rating-num { color: var(--accent); }
+.log-rating-btn.active .log-rating-num { color: var(--link); }
 
 .log-rating-label {
   font-size: 9px;
@@ -272,7 +272,7 @@
   color: var(--text-tertiary);
   white-space: nowrap;
 }
-.log-rating-btn.active .log-rating-label { color: var(--accent); }
+.log-rating-btn.active .log-rating-label { color: var(--link); }
 
 /* ─── Save bar ───────────────────────────────────────────────────────────────── */
 

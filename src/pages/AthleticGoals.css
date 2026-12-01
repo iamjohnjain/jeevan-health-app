@@ -23,7 +23,7 @@
   padding: 6px 16px; font-size: 13px; cursor: pointer;
   transition: border-color .15s, color .15s;
 }
-.goals-filter-btn.active { border-color: var(--accent); color: var(--accent); }
+.goals-filter-btn.active { border-color: var(--accent); color: var(--link); }
 
 /* ─── Goals grid ─────────────────────────────────────────────── */
 .goals-grid { display: flex; flex-direction: column; gap: 12px; }
@@ -44,7 +44,7 @@
 
 .goal-current { text-align: right; }
 .goal-current-label { display: block; font-size: 10px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 1px; }
-.goal-current-value { font-size: 17px; font-weight: 700; color: var(--accent); }
+.goal-current-value { font-size: 17px; font-weight: 700; color: var(--link); }
 
 .goal-description { font-size: 13px; color: var(--text-secondary); margin: 0 0 14px; line-height: 1.4; }
 
@@ -71,7 +71,7 @@
   background: transparent; border: none; cursor: pointer;
   color: var(--text-tertiary);
 }
-.goal-target-edit-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+.goal-target-edit-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--link); }
 
 .goal-target-edit {
   display: flex; align-items: center; gap: 6px;
@@ -98,7 +98,7 @@
 
 .goal-next-action {
   display: flex; align-items: flex-start; gap: 6px;
-  font-size: 12px; color: var(--accent); line-height: 1.4; margin-bottom: 12px;
+  font-size: 12px; color: var(--link); line-height: 1.4; margin-bottom: 12px;
 }
 .goal-next-action span { flex: 1; }
 
@@ -159,7 +159,7 @@ section + section { margin-top: 28px; }
   color: var(--text-tertiary);
   transition: background 0.15s, color 0.15s;
 }
-.goal-edit-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+.goal-edit-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--link); }
 
 .goal-delete-confirm {
   display: flex; gap: 6px; align-items: center;
@@ -197,7 +197,7 @@ section + section { margin-top: 28px; }
   transition: border-color 0.15s, color 0.15s;
   width: 100%; justify-content: center;
 }
-.goal-add-hint-btn:hover { border-color: var(--accent); color: var(--accent); }
+.goal-add-hint-btn:hover { border-color: var(--accent); color: var(--link); }
 
 /* ─── Modal overlay ──────────────────────────────────────────── */
 .goal-modal-overlay {
@@ -269,9 +269,9 @@ section + section { margin-top: 28px; }
   transition: border-color 0.15s, color 0.15s, background 0.15s;
   white-space: nowrap;
 }
-.goal-preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+.goal-preset-btn:hover { border-color: var(--accent); color: var(--link); }
 .goal-preset-btn--active {
-  border-color: var(--accent); color: var(--accent);
+  border-color: var(--accent); color: var(--link);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 

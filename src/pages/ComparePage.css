@@ -169,7 +169,7 @@
 .cmp-chips-toggle-all {
   font-size: 12px;
   font-weight: 500;
-  color: var(--accent);
+  color: var(--link);
   cursor: pointer;
 }
 
@@ -242,7 +242,7 @@
 .cmp-error-actions button {
   font-size: 12px;
   font-weight: 500;
-  color: var(--accent);
+  color: var(--link);
   cursor: pointer;
 }
 
@@ -305,7 +305,7 @@
 }
 
 .cmp-summary-block--win .cmp-summary-item { color: var(--green); }
-.cmp-summary-block--opp .cmp-summary-item { color: var(--accent); }
+.cmp-summary-block--opp .cmp-summary-item { color: var(--link); }
 
 /* ─── Metric cards grid ──────────────────────────────────── */
 
@@ -418,7 +418,7 @@
 }
 
 .cmp-mock-note button {
-  color: var(--accent);
+  color: var(--link);
   font-size: 12px;
   cursor: pointer;
 }

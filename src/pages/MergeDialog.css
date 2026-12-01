@@ -33,7 +33,7 @@
   margin: 0;
 }
 
-.merge-header-icon { color: var(--accent); flex-shrink: 0; }
+.merge-header-icon { color: var(--link); flex-shrink: 0; }
 
 .merge-desc {
   font-size: 14px;

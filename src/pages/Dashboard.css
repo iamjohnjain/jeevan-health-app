@@ -249,7 +249,7 @@
 
 .brief-log-btn--workout {
   background: var(--purple-dim);
-  color: var(--accent);
+  color: var(--link);
 }
 
 .brief-log-btn--food {
@@ -559,7 +559,7 @@
   border-radius: var(--r-md);
   padding: 10px 16px;
   font-size: 12px;
-  color: var(--accent);
+  color: var(--link);
 }
 
 /* ─── Metric grid ────────────────────────────────────────── */
@@ -746,7 +746,7 @@
 .metric-log-btn {
   background: none;
   border: 1px dashed rgba(255,255,255,0.15);
-  color: var(--accent);
+  color: var(--link);
   border-radius: var(--r-full);
   padding: 4px 10px;
   font-size: 11px;
@@ -778,7 +778,7 @@
 .dash-empty-state button {
   background: none;
   border: none;
-  color: var(--accent);
+  color: var(--link);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -833,7 +833,7 @@
   font-weight: 600;
   color: var(--text-secondary);
 }
-.coach-notes-icon { color: var(--accent); flex-shrink: 0; }
+.coach-notes-icon { color: var(--link); flex-shrink: 0; }
 .coach-notes-badge {
   margin-left: auto;
   background: var(--bg-tertiary);
@@ -883,7 +883,7 @@
 }
 .coach-note-src--missing {
   border: 1px dashed var(--border);
-  color: var(--accent);
+  color: var(--link);
   background: transparent;
 }
 
@@ -897,7 +897,7 @@
 
 .coach-note-confidence--high   { color: var(--green);  background: var(--green-dim);  }
 .coach-note-confidence--medium { color: var(--yellow); background: var(--yellow-dim); }
-.coach-note-confidence--low    { color: var(--accent); background: var(--purple-dim); }
+.coach-note-confidence--low    { color: var(--link); background: var(--purple-dim); }
 
 /* ─── Quick Actions ──────────────────────────────────────── */
 
@@ -1045,7 +1045,7 @@
 }
 
 .dash-firstday-icon {
-  color: var(--accent);
+  color: var(--link);
   flex-shrink: 0;
 }
 
@@ -1061,7 +1061,7 @@
 .dash-firstday-edit {
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--link);
   background: none;
   border: none;
   cursor: pointer;

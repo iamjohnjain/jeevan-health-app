@@ -76,7 +76,7 @@
 .dp-cell:disabled { color: var(--text-quaternary); cursor: default; }
 
 .dp-cell--today .dp-cell-num {
-  color: var(--accent);
+  color: var(--link);
   font-weight: 700;
 }
 
@@ -102,7 +102,7 @@
   margin-top: 4px;
   align-self: center;
   background: none; border: none;
-  color: var(--accent);
+  color: var(--link);
   font-size: 14px; font-weight: 600;
   cursor: pointer;
   padding: 6px 12px;

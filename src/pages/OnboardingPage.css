@@ -616,7 +616,7 @@
 }
 .ob-segment-btn--on {
   border-color: var(--accent); background: var(--purple-dim);
-  color: var(--accent); font-weight: 700;
+  color: var(--link); font-weight: 700;
 }
 
 .ob-activity-list { display: flex; flex-direction: column; gap: 8px; }
@@ -688,7 +688,7 @@
   display: flex; align-items: center; gap: 4px; flex-shrink: 0;
   transition: all 0.12s;
 }
-.ob-url-copy:hover { border-color: var(--accent); color: var(--accent); }
+.ob-url-copy:hover { border-color: var(--accent); color: var(--link); }
 .ob-url-copy--copied { border-color: var(--green); color: var(--green); }
 
 /* ─── Goals step ──────────────────────────────────────────────────────────── */

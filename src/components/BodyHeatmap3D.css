@@ -75,7 +75,7 @@
 }
 .bh3d-quickselect-btn:hover { color: var(--text-primary); background: var(--bg-card-hover); }
 .bh3d-quickselect-btn--active {
-  color: var(--accent);
+  color: var(--link);
   background: var(--purple-dim);
   border-color: rgba(166, 107, 245, 0.3);
 }

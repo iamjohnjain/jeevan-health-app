@@ -180,7 +180,7 @@
   align-self: flex-start;
   background: none;
   border: none;
-  color: var(--accent);
+  color: var(--link);
   font-size: 13px;
   cursor: pointer;
   padding: 0 0 16px;
@@ -266,7 +266,7 @@
 .auth-toggle-mode {
   background: none;
   border: none;
-  color: var(--accent);
+  color: var(--link);
   font-size: 13px;
   cursor: pointer;
   padding: 14px 0 0;

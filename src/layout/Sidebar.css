@@ -154,7 +154,7 @@
 }
 
 .sidebar-item.active .sidebar-item-icon {
-  color: var(--accent);
+  color: var(--link);
 }
 
 .sidebar-item-icon {

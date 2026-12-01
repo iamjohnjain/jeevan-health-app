@@ -505,7 +505,7 @@
 
 .goal-ring-pace--on-track,
 .goal-ring-pace--reached { color: var(--green); }
-.goal-ring-pace--behind  { color: var(--accent); }
+.goal-ring-pace--behind  { color: var(--link); }
 
 .goal-ring-pace--no-data,
 .goal-ring-pace--no-target,
