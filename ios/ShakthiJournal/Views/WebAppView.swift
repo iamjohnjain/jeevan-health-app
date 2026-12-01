@@ -84,6 +84,7 @@ struct WebAppView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
 
         let wv = WKWebView(frame: .zero, configuration: config)
+        wv.hideKeyboardAccessoryBar()
         wv.navigationDelegate = context.coordinator
         wv.uiDelegate = context.coordinator
         context.coordinator.webView = wv
@@ -782,5 +783,32 @@ enum ReminderScheduler {
             let trigger = UNCalendarNotificationTrigger(dateMatching: r.fireAt, repeats: false)
             center.add(UNNotificationRequest(identifier: idPrefix + r.id, content: content, trigger: trigger))
         }
+    }
+}
+
+
+// MARK: - Keyboard accessory bar
+
+/// Removes the ^ ∨ ✓ form-navigation bar WKWebView shows above the
+/// keyboard. WebKit's private content view supplies it via
+/// `inputAccessoryView`; a runtime subclass of that one view overrides it
+/// to return nil. Uses only public ObjC runtime calls.
+extension WKWebView {
+    func hideKeyboardAccessoryBar() {
+        guard let content = scrollView.subviews.first(where: { String(describing: type(of: $0)).hasPrefix("WKContent") }) else { return }
+        let base: AnyClass = type(of: content)
+        let name = "\(base)_NoAccessory"
+        var cls: AnyClass? = NSClassFromString(name)
+        if cls == nil, let made = objc_allocateClassPair(base, name, 0) {
+            let block: @convention(block) (AnyObject) -> UIView? = { _ in nil }
+            let imp = imp_implementationWithBlock(block)
+            let sel = #selector(getter: UIResponder.inputAccessoryView)
+            if let m = class_getInstanceMethod(UIView.self, sel) {
+                class_addMethod(made, sel, imp, method_getTypeEncoding(m))
+            }
+            objc_registerClassPair(made)
+            cls = made
+        }
+        if let cls { object_setClass(content, cls) }
     }
 }

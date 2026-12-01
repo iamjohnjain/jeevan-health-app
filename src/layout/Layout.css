@@ -128,3 +128,9 @@
    the keyboard covers the home indicator, so stop reserving room for both —
    otherwise a big empty gap sits between an input and the keyboard. */
 html.kb-open .page-content { padding-bottom: 8px !important; }
+
+/* Coach: the chat thread scrolls on its own and the input stays pinned, so
+   the route must be capped at the visible height — `min-height` alone let a
+   long reply grow the page and push the input off-screen. */
+.page-content:has(> .page-transition > .ai-page) { overflow: hidden; }
+.page-content > .page-transition:has(> .ai-page) { height: 100%; }
