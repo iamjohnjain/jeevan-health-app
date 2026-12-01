@@ -63,6 +63,9 @@ function useKeyboardLikelyOpen(): boolean {
       window.removeEventListener('focusout', onFocusOut)
     }
   }, [])
+  // Lets page layouts drop the space reserved for this (now hidden) nav and
+  // the home indicator, so inputs sit right on top of the keyboard.
+  useEffect(() => { document.documentElement.classList.toggle('kb-open', open) }, [open])
   return open
 }
 

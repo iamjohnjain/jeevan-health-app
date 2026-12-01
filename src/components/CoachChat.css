@@ -429,3 +429,5 @@
   .coach-chat::before { animation: none; }
   .coach-chat-mic--active { animation: none; }
 }
+
+html.kb-open .coach-chat-input-wrap { padding-bottom: 6px; }

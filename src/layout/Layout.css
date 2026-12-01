@@ -123,3 +123,8 @@
     padding-top: var(--safe-top);
   }
 }
+
+/* Keyboard open (see BottomNav useKeyboardLikelyOpen): the nav is hidden and
+   the keyboard covers the home indicator, so stop reserving room for both —
+   otherwise a big empty gap sits between an input and the keyboard. */
+html.kb-open .page-content { padding-bottom: 8px !important; }

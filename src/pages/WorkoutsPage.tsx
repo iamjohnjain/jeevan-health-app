@@ -725,7 +725,9 @@ function UpNextCard({ onUse, onChoose, refreshKey }: {
       </div>
       <p className="upnext-reason">{sugg.reason}{sugg.last && lastWhen ? ` (${lastWhen})` : ''}.</p>
       <div className="upnext-actions">
-        <button className="upnext-btn upnext-btn--primary" onClick={() => onUse(t)}><Play size={14} /> Use {t.name}</button>
+        <button className="upnext-btn upnext-btn--primary" onClick={() => onUse(t)} aria-label={`Start ${t.name}`}>
+          <Play size={14} /><span className="upnext-btn-label">{t.name}</span>
+        </button>
         <button className="upnext-btn" onClick={onChoose}>Choose Another</button>
       </div>
     </div>
@@ -860,8 +862,12 @@ function TemplatePickerSheet({ onPick, onCreateNew, onClose, dayWorkout, dayLabe
   }
 
   return createPortal(
+    <>
+    {/* While editing, the sheet steps aside so the editor isn't hidden
+        behind it; closing the editor brings the sheet back. */}
+    {!editTarget && (
     <div className="aw-picker-overlay" onClick={onClose}>
-      <div className="aw-picker" onClick={e => e.stopPropagation()} style={swipe.style}>
+      <div className="aw-picker tmpl-sheet" onClick={e => e.stopPropagation()} style={swipe.style}>
         <div className="aw-picker-search" {...swipe.handlers}>
           <span className="log-section-title">Templates</span>
           <button className="aw-picker-close" onClick={onClose}><X size={16} /></button>
@@ -888,7 +894,7 @@ function TemplatePickerSheet({ onPick, onCreateNew, onClose, dayWorkout, dayLabe
             </div>
           )}
 
-          <button className="log-workout-btn" style={{ width: '100%', justifyContent: 'center', marginBottom: 12 }} onClick={onCreateNew}>
+          <button className="log-workout-btn tmpl-create-btn" onClick={onCreateNew}>
             <LayoutTemplate size={15} /> Create Workout Template
           </button>
 
@@ -926,6 +932,8 @@ function TemplatePickerSheet({ onPick, onCreateNew, onClose, dayWorkout, dayLabe
           )}
         </div>
       </div>
+    </div>
+    )}
 
       <AnimatePresence>
         {editTarget && (
@@ -936,7 +944,7 @@ function TemplatePickerSheet({ onPick, onCreateNew, onClose, dayWorkout, dayLabe
           />
         )}
       </AnimatePresence>
-    </div>,
+    </>,
     document.body
   )
 }

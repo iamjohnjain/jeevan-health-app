@@ -1503,12 +1503,11 @@
   background: var(--bg-secondary); color: var(--text-primary); font-size: 14px; font-weight: 600; cursor: pointer;
   position: relative;
 }
-.upnext-btn--primary::before {
-  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
-  background: var(--gradient-ring);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
-}
+/* Filled like the header Start button; full row so the name always fits */
+.upnext-actions { flex-direction: column; gap: 8px; }
+.upnext-btn--primary { background: var(--gradient-brand); border: none; color: #fff; padding: 0 16px; }
+.upnext-btn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upnext-name { overflow-wrap: anywhere; }
 
 /* ── Template groups ── */
 .tmpl-group-badge {
@@ -1527,3 +1526,37 @@
 .tmpl-order-input { width: 64px; flex: none; text-align: center; }
 .tmpl-group-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .tmpl-label-hint { font-weight: 400; color: var(--text-tertiary); text-transform: none; letter-spacing: 0; }
+
+/* ── Templates sheet — same gradient-border language as My Goals ── */
+.aw-picker.tmpl-sheet {
+  background-image: linear-gradient(var(--bg-elevated), var(--bg-elevated)), var(--gradient-brand-wide);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  border: 1.5px solid transparent;
+  border-bottom: none;
+  box-shadow: 0 -12px 40px rgba(166, 107, 245, 0.18), 0 -2px 12px rgba(251, 138, 76, 0.10);
+}
+.tmpl-sheet .log-section-title { font-size: 17px; font-weight: 700; color: var(--text-primary); }
+.tmpl-create-btn {
+  position: relative; width: 100%; justify-content: center; margin-bottom: 14px;
+  min-height: 48px; border-radius: 14px; font-weight: 600; color: var(--text-primary);
+  background: var(--bg-card); border: none;
+  box-shadow: 0 0 18px rgba(166, 107, 245, 0.22);
+}
+.tmpl-create-btn::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+  background: var(--gradient-ring);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+}
+.tmpl-create-btn svg { color: var(--purple); }
+.tmpl-sheet .template-card {
+  background: linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.01)), var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset;
+}
+.tmpl-sheet .tmpl-group-header {
+  background: var(--gradient-brand-wide); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+[data-theme="light"] .tmpl-sheet .template-card { background: var(--bg-card); }
