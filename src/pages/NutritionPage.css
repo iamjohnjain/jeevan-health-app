@@ -602,7 +602,8 @@
 .meal-tab.active {
   border-color: transparent;
   color: #fff;
-  background: var(--gradient-brand);
+  background: var(--gradient-brand) border-box;
+  background-origin: border-box;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
