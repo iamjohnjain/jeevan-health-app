@@ -1460,7 +1460,9 @@ export default function NutritionPage() {
         </button>
       )}
 
-      {isToday && <MetabolismCard />}
+      {isToday && <MetabolismCard onLogFood={d => {
+        setViewDate(d); setAddToMealId(undefined); setEditEntry(null); setShowModal(true)
+      }} />}
 
       {/* Summary ring + macro bars — tap to edit goals directly */}
       <div className="nutrition-summary" role="button" tabIndex={0}

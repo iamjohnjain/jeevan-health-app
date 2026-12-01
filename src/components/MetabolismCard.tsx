@@ -11,6 +11,8 @@ import { minSafeCalories, ACTIVITY_FACTORS } from '../lib/nutritionMath'
 import { getProfile } from '../db/profileStore'
 import type { ProfileData } from '../db/profileStore'
 import { localDateStr, addLocalDays } from '../data/config'
+import QuickWeightModal from './QuickWeightModal'
+import { AnimatePresence } from 'motion/react'
 import './MetabolismCard.css'
 
 const fmt = (n: number) => Math.round(n).toLocaleString()
@@ -18,7 +20,11 @@ const dayLetter = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('e
 
 /** 7-day metabolism check-in on the Meals page: measures real burn from
     logged food + daily weigh-ins, then checks it every week (1 lb = 3,500 cal). */
-export default function MetabolismCard() {
+export default function MetabolismCard({ onLogFood }: {
+  /** Open the meal entry form for a given day (Meals page switches to it). */
+  onLogFood?: (date: string) => void
+} = {}) {
+  const [weighDate, setWeighDate] = useState<string | null>(null)
   const today = localDateStr()
   const [state, setState] = useState<MetabolismState | null>(null)
   const [days, setDays] = useState<DayRecord[]>([])
@@ -161,10 +167,17 @@ export default function MetabolismCard() {
         </div>
         <div className="mb-days" role="list">
           {days.map(d => (
-            <div key={d.date} role="listitem" className={`mb-day ${d.date === today ? 'mb-day--today' : ''} ${d.date > today ? 'mb-day--future' : ''}`}>
+            <div key={d.date} role="listitem"
+              className={`mb-day ${d.date === today ? 'mb-day--today' : ''} ${d.date > today ? 'mb-day--future' : ''} ${d.date < today && (!d.caloriesIn || !d.weightLbs) ? 'mb-day--missed' : ''}`}>
               <span className="mb-day-letter">{dayLetter(d.date)}</span>
-              <span className={`mb-tick ${d.caloriesIn ? 'mb-tick--on' : ''}`} title="Food logged"><Utensils size={11} /></span>
-              <span className={`mb-tick ${d.weightLbs ? 'mb-tick--on' : ''}`} title="Weighed in"><Scale size={11} /></span>
+              <button type="button" className={`mb-tick ${d.caloriesIn ? 'mb-tick--on' : ''} ${d.date < today && !d.caloriesIn ? 'mb-tick--missed' : ''}`}
+                disabled={d.date > today} data-no-press-glow
+                aria-label={`${d.caloriesIn ? 'Food logged' : 'Log food'} for ${d.date}`}
+                onClick={() => onLogFood?.(d.date)}><Utensils size={11} /></button>
+              <button type="button" className={`mb-tick ${d.weightLbs ? 'mb-tick--on' : ''} ${d.date < today && !d.weightLbs ? 'mb-tick--missed' : ''}`}
+                disabled={d.date > today} data-no-press-glow
+                aria-label={`${d.weightLbs ? 'Weighed in' : 'Log weight'} for ${d.date}`}
+                onClick={() => setWeighDate(d.date)}><Scale size={11} /></button>
             </div>
           ))}
         </div>
@@ -184,6 +197,9 @@ export default function MetabolismCard() {
           {ended && <button type="button" className="mb-primary" onClick={async () => { await startCalibration(today); load() }}>Restart Check-In</button>}
           <button type="button" className="mb-secondary" onClick={async () => { await cancelCalibration(); load() }}>Cancel</button>
         </div>
+        <AnimatePresence>
+          {weighDate && <QuickWeightModal date={weighDate} onClose={() => setWeighDate(null)} onSaved={() => load()} />}
+        </AnimatePresence>
       </section>
     )
   }

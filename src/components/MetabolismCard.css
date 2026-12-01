@@ -69,3 +69,19 @@
   border-radius: 12px; background: color-mix(in srgb, var(--status-warn) 12%, transparent); font-size: 13px; line-height: 1.4; color: var(--text-secondary); }
 .mb-plateau strong { color: var(--status-warn); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 .mb-plateau .mb-secondary { align-self: flex-start; }
+
+/* Today: rainbow ring. Missed past day: red dashed outline. */
+.mb-day { position: relative; }
+.mb-day--today { box-shadow: none; }
+.mb-day--today::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+  background: var(--gradient-ring);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+}
+.mb-day--missed { outline: 1.5px dashed rgba(248, 113, 113, 0.75); outline-offset: -1.5px; }
+button.mb-tick { padding: 0; background: none; cursor: pointer; font: inherit; }
+button.mb-tick.mb-tick--on { background: var(--gradient-brand); }
+button.mb-tick:disabled { cursor: default; }
+.mb-tick--missed { color: #F87171; border: 1px dashed rgba(248, 113, 113, 0.8); background: rgba(248, 113, 113, 0.08); }
+button.mb-tick:not(:disabled):active { transform: scale(0.9); }

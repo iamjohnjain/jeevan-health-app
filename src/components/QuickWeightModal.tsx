@@ -25,10 +25,14 @@ const LBS_PER_KG = 2.20462
  * saves just the weight (preserving anything else already logged for today),
  * and links out to the full form only for people who want it.
  */
-export default function QuickWeightModal({ onClose, onSaved }: {
+export default function QuickWeightModal({ onClose, onSaved, date }: {
   onClose: () => void
   onSaved: () => void
+  /** Day to log for (YYYY-MM-DD); defaults to today. */
+  date?: string
 }) {
+  const day = date ?? todayStr()
+  const isPast = day !== todayStr()
   const units = useUnits()
   const [value, setValue] = useState('')
   const [saving, setSaving] = useState(false)
@@ -41,7 +45,7 @@ export default function QuickWeightModal({ onClose, onSaved }: {
   // profile's starting weight — so it's one small nudge away, not a long scroll.
   useEffect(() => {
     ;(async () => {
-      const log = await getLog(todayStr())
+      const log = await getLog(day)
       const latest = log?.weightKg != null ? null : await getLatestWeightRecord().catch(() => null)
       const profile = log?.weightKg != null || latest ? null : await getProfile().catch(() => null)
       const kg = log?.weightKg ?? latest?.valueKg ?? profile?.startWeightKg
@@ -51,7 +55,7 @@ export default function QuickWeightModal({ onClose, onSaved }: {
       setValue((Math.round(display * 10) / 10).toString())
       setLoaded(true)
     })()
-  }, [units.weight])
+  }, [units.weight, day])
 
   const isKg = units.weight === 'kg'
   const min = isKg ? 30 : 66
@@ -62,10 +66,10 @@ export default function QuickWeightModal({ onClose, onSaved }: {
     if (!num || num <= 0) return
     setSaving(true)
     const weightKg = units.weight === 'kg' ? num : num / LBS_PER_KG
-    const existing = await getLog(todayStr())
+    const existing = await getLog(day)
     await saveLog({
       ...existing,
-      date: todayStr(),
+      date: day,
       weightKg: +weightKg.toFixed(2),
     })
     setSaving(false)
@@ -78,7 +82,7 @@ export default function QuickWeightModal({ onClose, onSaved }: {
       <AnimatedSheet className="qw-modal" onClick={e => e.stopPropagation()} style={swipe.style}>
         <div className="qw-header" {...swipe.handlers}>
           <div className="modal-grabber" />
-          <h2>Log Weight</h2>
+          <h2>{isPast ? `Log Weight · ${new Date(day + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}` : 'Log Weight'}</h2>
           <button className="qw-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>
 
