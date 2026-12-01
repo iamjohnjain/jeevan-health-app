@@ -83,8 +83,13 @@ export default function TrendChart({
   // well above or below the actual logged values still shows up (clamped
   // near the top/bottom edge) instead of silently not rendering.
   const values = goalValue != null ? [...filtered.map(p => p.value), goalValue] : filtered.map(p => p.value)
-  const minV   = Math.min(...values)
-  const maxV   = Math.max(...values)
+  const rawMin = Math.min(...values)
+  const rawMax = Math.max(...values)
+  // 10% headroom above and below so neither the line nor the target label
+  // is ever pinned against the edge (or each other).
+  const spread = rawMax - rawMin || Math.max(1, Math.abs(rawMax) * 0.1)
+  const minV   = rawMin - spread * 0.1
+  const maxV   = rawMax + spread * 0.1
   const range  = maxV - minV || 1
 
   const xScale = (i: number) => padX + ((w - padX * 2) / Math.max(filtered.length - 1, 1)) * i
@@ -186,6 +191,15 @@ export default function TrendChart({
                 <stop offset="50%" stopColor="#A66BF5" />
                 <stop offset="100%" stopColor="#5B7FFF" />
               </linearGradient>
+              {/* Same colours in chart coordinates: a perfectly horizontal
+                  line has a zero-height bounding box, so a bbox-relative
+                  gradient paints nothing — that's why the dashed target
+                  line used to be invisible. */}
+              <linearGradient id="trend-target-gradient" gradientUnits="userSpaceOnUse" x1={padX} y1="0" x2={w - padX} y2="0">
+                <stop offset="0%" stopColor="#FB8A4C" />
+                <stop offset="50%" stopColor="#A66BF5" />
+                <stop offset="100%" stopColor="#5B7FFF" />
+              </linearGradient>
               {/* Diagonal, not vertical — an SVG linearGradient only varies
                   along one axis, so this is what lets the area "shadow"
                   carry the same orange→purple→blue hues as the line above
@@ -244,12 +258,16 @@ export default function TrendChart({
                 dashed line reads as its own clearly visible stroke running
                 the full remaining width to the right edge. */}
             <line
-              x1={padX + 34} y1={goalY} x2={w - padX} y2={goalY}
-              stroke={gradient ? 'url(#trend-line-gradient)' : 'var(--accent)'}
-              strokeWidth="1.5" strokeDasharray="4 4" opacity="0.9"
+              x1={padX + 40} y1={goalY} x2={w - padX} y2={goalY}
+              stroke={gradient ? 'url(#trend-target-gradient)' : 'var(--accent)'}
+              strokeWidth="1.5" strokeDasharray="5 4" strokeLinecap="round" opacity="0.95"
             />
-            <text x={padX + 2} y={Math.max(9, goalY - 4)} textAnchor="start" fontSize="9"
-              fill={gradient ? 'url(#trend-line-gradient)' : 'var(--accent)'} opacity="0.95">Target</text>
+            {/* Label sits on a solid chip drawn last-but-markers, so the
+                data line can pass behind it but never over it. */}
+            <rect x={padX - 2} y={goalY - 7} width={40} height={14} rx={7}
+              fill="var(--bg-elevated)" stroke="var(--border-subtle)" strokeWidth="1" />
+            <text x={padX + 18} y={goalY + 3} textAnchor="middle" fontSize="9" fontWeight="700"
+              fill={gradient ? 'url(#trend-target-gradient)' : 'var(--accent)'}>Target</text>
             <circle
               cx={w - padX} cy={goalY} r="3.5"
               fill="none"
