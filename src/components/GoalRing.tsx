@@ -9,6 +9,9 @@ import { getProfile } from '../db/profileStore'
 import { getSetting, setSetting } from '../db'
 import { calcNutrition } from '../lib/nutritionMath'
 import { DEFAULT_GOALS } from '../hooks/useNutritionSettings'
+import { getMetabolismState } from '../db/metabolismStore'
+import { targetCalories } from '../lib/metabolism'
+import { minSafeCalories } from '../lib/nutritionMath'
 import type { ProfileData, NutritionGoals } from '../db'
 import type { DailySnapshot } from '../types/health'
 import { isInsideNativeApp, triggerSilentHealthSync } from '../layout/BottomNav'
@@ -205,14 +208,24 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
     return 'Apple Health'
   }
 
+  const [measuredTdee, setMeasuredTdee] = useState<number | null>(null)
   useEffect(() => {
-    getProfile().then(setProfile)
-    getSetting<NutritionGoals | null>('nutrition-goals', null).then(ng => {
-      if (ng?.proteinG) setNutritionGoals(prev => ({ ...prev, proteinG: ng.proteinG }))
-      if (ng?.calories) setNutritionGoals(prev => ({ ...prev, calories: ng.calories }))
-    })
-    getSetting<number>('step-goal', 10_000).then(setStepGoal)
-  }, [])
+    // Re-read whenever goals/profile change — e.g. finishing the metabolism
+    // check-in rewrites the calorie target and measured burn.
+    const load = () => {
+      getProfile().then(setProfile)
+      getSetting<NutritionGoals | null>('nutrition-goals', null).then(ng => {
+        if (ng?.proteinG) setNutritionGoals(prev => ({ ...prev, proteinG: ng.proteinG }))
+        if (ng?.calories) setNutritionGoals(prev => ({ ...prev, calories: ng.calories }))
+      })
+      getSetting<number>('step-goal', 10_000).then(setStepGoal)
+      getMetabolismState().then(ms => setMeasuredTdee(ms.status === 'calibrated' && ms.calibration ? ms.calibration.tdee : null))
+    }
+    load()
+    const evs = ['jeevan-data-changed', 'jeevan-data-reloaded', 'nutrition-updated', 'profile-updated']
+    evs.forEach(e => window.addEventListener(e, load))
+    return () => evs.forEach(e => window.removeEventListener(e, load))
+  }, [showDetail])
   useEffect(() => {
     setAnimated(false)
     const t = setTimeout(() => setAnimated(true), 80)
@@ -352,6 +365,10 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
     // it for a gain goal (higherIsBetter) so calcNutrition adds calories for
     // a surplus instead of subtracting them for a deficit.
     const rateLbsPerWeek = cfg.higherIsBetter ? -pace.requiredPerWeek : pace.requiredPerWeek
+    // After the metabolism check-in, use the measured burn (intake − weight
+    // trend × 3,500) — the same formula that set the calorie target — so
+    // "Needed" and "Current goal" agree. Otherwise fall back to the equation.
+    if (measuredTdee != null) return targetCalories(measuredTdee, rateLbsPerWeek, minSafeCalories(profile.sex))
     return calcNutrition({
       sex: profile.sex, dob: profile.dob, heightCm: profile.heightCm,
       currentWeightLbs: currentWeightLbsForEditor,
@@ -720,12 +737,20 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                         <span>Current goal: {nutritionGoals.calories} cal</span>
                         <span>Needed: {calorieTarget} cal</span>
                       </div>
-                      <div className="goal-ring-calorie-target-track">
-                        <div className="goal-ring-calorie-target-marker goal-ring-calorie-target-marker--current"
-                          style={{ left: `${clamp((nutritionGoals.calories ?? 0) / Math.max(nutritionGoals.calories ?? 0, calorieTarget) * 100)}%` }} />
-                        <div className="goal-ring-calorie-target-marker goal-ring-calorie-target-marker--needed"
-                          style={{ left: `${clamp(calorieTarget / Math.max(nutritionGoals.calories ?? 0, calorieTarget) * 100)}%` }} />
-                      </div>
+                      {(() => {
+                        // Window around both values so a 20-cal gap is still
+                        // readable, instead of both pinned at the right edge.
+                        const cur = nutritionGoals.calories ?? calorieTarget
+                        const lo = Math.min(cur, calorieTarget) - 400
+                        const hi = Math.max(cur, calorieTarget) + 400
+                        const at = (v: number) => clamp((v - lo) / (hi - lo) * 100)
+                        return (
+                          <div className="goal-ring-calorie-target-track">
+                            <div className="goal-ring-calorie-target-fill" style={{ width: `${at(cur)}%` }} />
+                            <div className="goal-ring-calorie-target-tick" style={{ left: `${at(calorieTarget)}%` }} />
+                          </div>
+                        )
+                      })()}
                       <p className="goal-ring-calorie-target-note">
                         ~{calorieTarget} cal/day to hit your goal by {profile?.goalDate ? shortDate(profile.goalDate) : 'your target date'}.
                       </p>

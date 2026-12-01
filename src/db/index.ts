@@ -186,6 +186,10 @@ export interface WorkoutTemplate {
   notes?: string
   targetMuscles?: string[]
   estimatedDurationMin?: number
+  /** Rotation/split this template belongs to (e.g. "Push Pull Legs"). */
+  group?: string
+  /** Position in the group's rotation (1-based). */
+  groupOrder?: number
   createdAt: string
   updatedAt: string
 }

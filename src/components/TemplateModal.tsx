@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Plus, X } from 'lucide-react'
-import { saveTemplate, updateTemplate } from '../db/templateStore'
+import { saveTemplate, updateTemplate, getTemplates } from '../db/templateStore'
 import type { WorkoutTemplate } from '../db/templateStore'
 import type { WorkoutExerciseEntry } from '../db'
 import { EXERCISE_LIBRARY } from '../db/workoutStore'
@@ -11,6 +11,7 @@ import { useSwipeToClose } from '../hooks/useSwipeToClose'
 import AnimatedOverlay from './motion/AnimatedOverlay'
 import AnimatedSheet from './motion/AnimatedSheet'
 import '../pages/WorkoutsPage.css'
+import '../pages/ComparePage.css'
 
 const ALL_EXERCISE_NAMES = EXERCISE_LIBRARY.map(e => e.name)
 
@@ -32,6 +33,22 @@ interface TemplateModalProps {
 export default function TemplateModal({ existing, onClose, onSaved, onUseOnce }: TemplateModalProps) {
   const [name,      setName]      = useState(existing?.name ?? '')
   const [notes,     setNotes]     = useState(existing?.notes ?? '')
+  const [group,     setGroup]     = useState(existing?.group ?? '')
+  const [groupOrder, setGroupOrder] = useState<number | ''>(existing?.groupOrder ?? '')
+  const [knownGroups, setKnownGroups] = useState<{ name: string; count: number }[]>([])
+  useEffect(() => {
+    getTemplates().then(all => {
+      const m = new Map<string, number>()
+      for (const t of all) if (t.group && t.id !== existing?.id) m.set(t.group, (m.get(t.group) ?? 0) + 1)
+      setKnownGroups([...m].map(([name, count]) => ({ name, count })))
+    })
+  }, [existing?.id])
+  const groupFields = () => {
+    const g = group.trim()
+    if (!g) return { group: undefined, groupOrder: undefined }
+    const auto = (knownGroups.find(k => k.name.toLowerCase() === g.toLowerCase())?.count ?? 0) + 1
+    return { group: g, groupOrder: groupOrder === '' ? auto : groupOrder }
+  }
   const [exercises, setExercises] = useState<Array<{ name: string; sets: number; reps: string; equipment?: string }>>(
     existing?.exercises.map(ex => ({
       name: ex.name,
@@ -86,6 +103,7 @@ export default function TemplateModal({ existing, onClose, onSaved, onUseOnce }:
           notes: notes || undefined,
           exercises: cleanedExercises,
           estimatedDurationMin: duration,
+          ...groupFields(),
         })
       } else {
         await saveTemplate({
@@ -94,6 +112,7 @@ export default function TemplateModal({ existing, onClose, onSaved, onUseOnce }:
           exercises: cleanedExercises,
           estimatedDurationMin: duration,
           targetMuscles: [],
+          ...groupFields(),
         })
       }
       void Promise.all(cleanedExercises.map(ex => rememberCustomExercise(ex.name)))
@@ -177,6 +196,26 @@ export default function TemplateModal({ existing, onClose, onSaved, onUseOnce }:
               <button className="tmpl-add-ex-btn" onClick={addExercise}>
                 <Plus size={14} /> Add first exercise
               </button>
+            )}
+          </div>
+
+          <div>
+            <label className="log-label">Group <span className="tmpl-label-hint">— optional, for a rotation like Push / Pull / Legs</span></label>
+            <div className="tmpl-group-row">
+              <input className="log-tmpl-name-input tmpl-group-input" list="tmpl-groups" placeholder="e.g. Push Pull Legs"
+                value={group} onChange={e => setGroup(e.target.value)} />
+              <datalist id="tmpl-groups">{knownGroups.map(g => <option key={g.name} value={g.name} />)}</datalist>
+              <input className="log-tmpl-name-input tmpl-order-input" type="number" inputMode="numeric" min={1} aria-label="Order in group"
+                placeholder="#" disabled={!group.trim()}
+                value={groupOrder} onChange={e => setGroupOrder(e.target.value === '' ? '' : Math.max(1, Number(e.target.value)))} />
+            </div>
+            {knownGroups.length > 0 && (
+              <div className="tmpl-group-chips">
+                {knownGroups.map(g => (
+                  <button key={g.name} type="button" className={`cmp-preset ${group.trim().toLowerCase() === g.name.toLowerCase() ? 'cmp-preset--active' : ''}`}
+                    onClick={() => setGroup(g.name)}>{g.name}</button>
+                ))}
+              </div>
             )}
           </div>
 

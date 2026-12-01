@@ -33,3 +33,33 @@
   .wsn-item { gap: 0; padding: 10px 2px; }
   .wsn-item span { display: none; }
 }
+
+/* Press feel — same as every button: slight scale, gradient ring, white
+   glowing text. These are links, not buttons, so they need it explicitly.
+   Ring sits inside the tab (inset 0) so the container doesn't clip it. */
+.wsn-item {
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  transition: background .15s, color .15s, border-color .15s, transform 0.08s ease;
+}
+.wsn-item:active { transform: scale(0.97); }
+.wsn-item:active, .wsn-item:active * { text-shadow: 0 0 10px var(--press-glow); }
+.wsn-item:active svg { filter: drop-shadow(0 0 4px var(--press-glow)); }
+.wsn-item:active::after {
+  content: '';
+  position: absolute; inset: -1.5px; padding: 1.5px;
+  border-radius: inherit;
+  background: var(--gradient-brand-wide);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .wsn-item:active,
+  :root:not([data-theme="light"]) .wsn-item:active * { color: #fff; }
+}
+:root[data-theme="dark"] .wsn-item:active, :root[data-theme="dark"] .wsn-item:active * { color: #fff; }

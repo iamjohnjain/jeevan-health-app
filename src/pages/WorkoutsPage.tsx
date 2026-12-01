@@ -7,7 +7,7 @@ import {
   ChevronDown, ChevronUp, Trash2, Dumbbell,
   Lightbulb, Flame,
   ChevronLeft, ChevronRight, Copy, Clipboard,
-  LayoutTemplate, Check, X, AlertTriangle, Play,
+  LayoutTemplate, Check, X, AlertTriangle, Play, Sparkles,
   GripVertical, Coffee, CalendarDays,
   Pencil, Timer,
 } from 'lucide-react'
@@ -26,6 +26,7 @@ import {
   getWorkoutsForWeekDates,
   getLastExercisePerformance, getLastSessionSets,
   WORKOUT_TYPES, CARDIO_SUBTYPES, EXERCISE_LIBRARY,
+  getRecentWorkouts,
 } from '../db/workoutStore'
 import type { ExerciseLastPerf } from '../db/workoutStore'
 import { coachNextSet } from '../lib/setCoach'
@@ -35,6 +36,7 @@ import {
   getAllExerciseNames, capitalizeExerciseName,
 } from '../db/trainingStore'
 import { getTemplates, deleteTemplate, workoutToTemplate } from '../db/templateStore'
+import { suggestNextWorkout, groupMembers, type NextSuggestion } from '../lib/nextWorkout'
 import type { WorkoutTemplate } from '../db/templateStore'
 import { useWorkoutSuggestion } from '../hooks/useWorkoutSuggestion'
 import { getProfile } from '../db/profileStore'
@@ -673,6 +675,63 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
   )
 }
 
+// Grouped templates first (in rotation order), ungrouped after.
+function groupTemplates(list: WorkoutTemplate[]): [string | null, WorkoutTemplate[]][] {
+  const groups = new Map<string, WorkoutTemplate[]>()
+  const loose: WorkoutTemplate[] = []
+  for (const t of list) {
+    if (t.group) { const k = t.group; groups.set(k, [...(groups.get(k) ?? []), t]) }
+    else loose.push(t)
+  }
+  const out: [string | null, WorkoutTemplate[]][] = [...groups].map(([g, l]) => [g, groupMembers(l, g)])
+  if (loose.length) out.push([null, loose])
+  return out
+}
+
+// ─── Up next (empty Today) ───────────────────────────────────────────────────
+
+function UpNextCard({ onUse, onChoose, refreshKey }: {
+  onUse: (t: WorkoutTemplate) => void
+  onChoose: () => void
+  refreshKey: number
+}) {
+  const [sugg, setSugg] = useState<NextSuggestion<WorkoutTemplate> | null | undefined>(undefined)
+  useEffect(() => {
+    Promise.all([getTemplates(), getRecentWorkouts(60)]).then(([t, w]) => setSugg(suggestNextWorkout(t, w)))
+  }, [refreshKey])
+  if (sugg === undefined) return null
+  if (!sugg) {
+    return (
+      <div className="workouts-empty-today">
+        <span>No workout logged today.</span>
+        <button onClick={onChoose}>Log Workout →</button>
+      </div>
+    )
+  }
+  const t = sugg.template
+  const lastWhen = sugg.lastDate
+    ? new Date(sugg.lastDate + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+    : null
+  return (
+    <div className="upnext-card">
+      <div className="upnext-top">
+        <span className="upnext-kicker"><Sparkles size={13} /> Suggested Next</span>
+        {t.group && <span className="tmpl-group-badge">{t.group}</span>}
+      </div>
+      <div className="upnext-name">{t.name}</div>
+      <div className="upnext-meta">
+        {t.exercises.length} exercise{t.exercises.length !== 1 ? 's' : ''}
+        {t.estimatedDurationMin ? ` · ~${t.estimatedDurationMin} min` : ''}
+      </div>
+      <p className="upnext-reason">{sugg.reason}{sugg.last && lastWhen ? ` (${lastWhen})` : ''}.</p>
+      <div className="upnext-actions">
+        <button className="upnext-btn upnext-btn--primary" onClick={() => onUse(t)}><Play size={14} /> Use {t.name}</button>
+        <button className="upnext-btn" onClick={onChoose}>Choose Another</button>
+      </div>
+    </div>
+  )
+}
+
 // ─── Template card (view/edit/delete/use) ─────────────────────────────────────
 
 function TemplateCard({ t, onUse, onEdit, onDelete }: {
@@ -691,6 +750,7 @@ function TemplateCard({ t, onUse, onEdit, onDelete }: {
         <div className="template-card-header">
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="template-card-name">{t.name}</div>
+            {t.group && <div className="tmpl-group-badge">{t.group}{t.groupOrder ? ` · #${t.groupOrder}` : ''}</div>}
             <div className="template-card-meta">
               {t.exercises.length} exercise{t.exercises.length !== 1 ? 's' : ''}
               {t.estimatedDurationMin ? ` · ~${t.estimatedDurationMin} min` : ''}
@@ -849,14 +909,19 @@ function TemplatePickerSheet({ onPick, onCreateNew, onClose, dayWorkout, dayLabe
               {templates && templates.length > 0 ? `No templates match "${search}"` : 'No templates yet — create one above.'}
             </p>
           ) : (
-            filtered.map(t => (
-              <TemplateCard
-                key={t.id}
-                t={t}
-                onUse={() => onPick(t)}
-                onEdit={() => setEditTarget(t)}
-                onDelete={() => handleDelete(t.id)}
-              />
+            groupTemplates(filtered).map(([g, list]) => (
+              <div key={g ?? '__none'} className="tmpl-group-block">
+                {g && <div className="tmpl-group-header">{g}</div>}
+                {list.map(t => (
+                  <TemplateCard
+                    key={t.id}
+                    t={t}
+                    onUse={() => onPick(t)}
+                    onEdit={() => setEditTarget(t)}
+                    onDelete={() => handleDelete(t.id)}
+                  />
+                ))}
+              </div>
             ))
           )}
         </div>
@@ -1129,10 +1194,14 @@ export default function WorkoutsPage() {
                       onCopy={() => handleCopy(w)} />
                   ))
                 ) : (
-                  <div className="workouts-empty-today">
-                    <span>{isToday ? 'No workout logged today.' : 'No workouts on this day.'}</span>
-                    <button onClick={() => setShowTemplatePicker(true)}>Log Workout →</button>
-                  </div>
+                  isToday ? (
+                    <UpNextCard refreshKey={calendarKey} onUse={applyTemplate} onChoose={() => setShowTemplatePicker(true)} />
+                  ) : (
+                    <div className="workouts-empty-today">
+                      <span>No workouts on this day.</span>
+                      <button onClick={() => setShowTemplatePicker(true)}>Log Workout →</button>
+                    </div>
+                  )
                 )}
               </div>
             </>

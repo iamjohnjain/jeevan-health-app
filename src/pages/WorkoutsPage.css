@@ -1481,3 +1481,49 @@
 .exercise-suggestion--caution .exercise-suggestion-icon { color: var(--red); }
 .set-row .rpe-chip { margin-left: auto; }
 .set-row .rpe-chip + .set-remove { margin-left: 4px; }
+
+/* ── Up next suggestion (empty Today) ── */
+.upnext-card {
+  position: relative; background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 16px; padding: 16px 18px; margin-bottom: 20px;
+}
+.upnext-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.upnext-kicker {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700;
+  letter-spacing: 0.02em; color: var(--text-secondary);
+}
+.upnext-kicker svg { color: var(--purple); }
+.upnext-name { font-size: 20px; font-weight: 700; color: var(--text-primary); margin-top: 8px; }
+.upnext-meta { font-size: 13px; color: var(--text-tertiary); margin-top: 2px; }
+.upnext-reason { font-size: 13px; color: var(--text-secondary); margin: 10px 0 14px; }
+.upnext-actions { display: flex; gap: 10px; }
+.upnext-btn {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--bg-secondary); color: var(--text-primary); font-size: 14px; font-weight: 600; cursor: pointer;
+  position: relative;
+}
+.upnext-btn--primary::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+  background: var(--gradient-ring);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+}
+
+/* ── Template groups ── */
+.tmpl-group-badge {
+  display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  color: var(--text-primary); background: rgba(166,107,245,0.16); border: 1px solid rgba(166,107,245,0.35);
+  margin: 3px 0 2px;
+}
+.tmpl-group-block { display: flex; flex-direction: column; gap: 10px; }
+.tmpl-group-block + .tmpl-group-block { margin-top: 8px; }
+.tmpl-group-header {
+  font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--text-tertiary); padding: 4px 2px 0;
+}
+.tmpl-group-row { display: flex; gap: 8px; }
+.tmpl-group-input { flex: 1; min-width: 0; }
+.tmpl-order-input { width: 64px; flex: none; text-align: center; }
+.tmpl-group-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tmpl-label-hint { font-weight: 400; color: var(--text-tertiary); text-transform: none; letter-spacing: 0; }
