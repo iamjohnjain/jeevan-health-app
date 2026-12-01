@@ -434,7 +434,19 @@
   font: inherit; color: var(--text-primary); cursor: pointer;
 }
 .jset-row:hover { background: var(--bg-card-hover); }
-.jset-row:active::after { inset: 0; padding: 1.5px; border-radius: 0; }
+/* Rows inside a rounded grouped card: an outer ring + shrink can't work
+   here (the card clips the ring and the row pulls away from its edges), so
+   they get the iOS grouped-list treatment instead — a soft brand-tinted
+   fill, clipped to the card's own rounded corners. */
+.jset-card button.jset-row,
+.jset-card--rows .sync-row { transition: background-color .12s; -webkit-tap-highlight-color: transparent; }
+.jset-card button.jset-row:active,
+.jset-card--rows .sync-row:active {
+  transform: none;
+  background: color-mix(in srgb, var(--purple) 20%, var(--bg-card));
+}
+.jset-card button.jset-row:active::after,
+.jset-card--rows .sync-row:active::after { content: none; }
 .jset-row-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
 .jset-row-label { font-size: 16px; font-weight: 600; color: var(--text-primary); }
 .jset-row-desc { font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
