@@ -33,7 +33,7 @@ const SOFT_FAILURE: CoachReply = {
 // IndexedDB/the UI untouched. Cuts at a 'user' message boundary so a
 // tool_calls/tool-result pair is never sent orphaned (which Groq would
 // reject as a malformed conversation).
-const MAX_SENT_MESSAGES = 16
+const MAX_SENT_MESSAGES = 10
 
 function trimForWire(messages: CoachChatMessage[]): CoachChatMessage[] {
   if (messages.length <= MAX_SENT_MESSAGES) return messages
@@ -100,7 +100,7 @@ export async function sendToCoach(messages: CoachChatMessage[]): Promise<CoachRe
   // for a failure at this layer. One light retry catches exactly that case
   // without adding much latency to a genuine failure.
   const data = await invokeOnce() ?? await (async () => {
-    await new Promise(resolve => setTimeout(resolve, 800))
+    await new Promise(resolve => setTimeout(resolve, 3000))
     return invokeOnce()
   })()
 

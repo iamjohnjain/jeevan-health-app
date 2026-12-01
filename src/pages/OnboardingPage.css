@@ -543,7 +543,7 @@
   font-size: 13px; color: var(--text-tertiary); text-align: center;
 }
 .ob-auth-switch button {
-  background: none; border: none; color: var(--accent);
+  background: none; border: none; color: var(--link);
   font-size: 13px; font-weight: 600; cursor: pointer; padding: 0;
 }
 
@@ -743,7 +743,7 @@
 }
 
 .ob-review-edit-btn {
-  background: none; border: none; color: var(--accent);
+  background: none; border: none; color: var(--link);
   font-size: 13px; font-weight: 600; cursor: pointer;
   padding: 2px 6px;
   -webkit-tap-highlight-color: transparent;

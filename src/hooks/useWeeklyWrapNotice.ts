@@ -13,16 +13,18 @@ export function useWeeklyWrapNotice() {
     const lastWeekStart = addDays(getMondayOfWeek(new Date()), -7)
 
     async function check() {
-      let review = await getWeeklyReview(lastWeekStart).catch(() => null)
-      if (!review) {
-        try {
-          review = await generateWeeklyReview(lastWeekStart)
-          await saveWeeklyReview(review)
-        } catch {
-          return
-        }
+      // Always rebuild from current data: a copy saved before a sync (or
+      // before late logging) would otherwise show stale numbers, e.g.
+      // 0 workouts. Only the seen flag is carried over.
+      const saved = await getWeeklyReview(lastWeekStart).catch(() => null)
+      if (saved?.seen) return
+      try {
+        const review = await generateWeeklyReview(lastWeekStart)
+        await saveWeeklyReview(review)
+        setPendingReview(review)
+      } catch {
+        if (saved) setPendingReview(saved)
       }
-      if (!review.seen) setPendingReview(review)
     }
 
     void check()

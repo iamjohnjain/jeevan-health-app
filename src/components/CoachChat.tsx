@@ -63,11 +63,18 @@ function stripInlineMarkdown(line: string): string {
 /** Turns `**bold**`/`__bold__` spans into real <strong> elements — the only
     inline markdown the renderer understands beyond bullets/numbers. */
 function renderInline(line: string): ReactNode {
-  const parts = line.split(/(\*\*.+?\*\*|__.+?__)/g).filter(Boolean)
-  if (parts.length === 1) return parts[0]
+  // ***x*** → **x**; *x* italics → plain text
+  const norm = line.replace(/\*{3}(.+?)\*{3}/g, '**$1**').replace(/(^|[^*])\*(?!\s)([^*]+?)\*(?!\*)/g, '$1$2')
+  const parts = norm.split(/(\*\*.+?\*\*|__.+?__)/g).filter(Boolean)
+  // Any unpaired ** or __ left over is noise, never shown raw.
+  const clean = (t: string) => t.replace(/\*\*|__/g, '')
+  if (parts.length === 1) {
+    const m = /^\*\*(.+)\*\*$/.exec(parts[0]) ?? /^__(.+)__$/.exec(parts[0])
+    return m ? <strong>{clean(m[1])}</strong> : clean(parts[0] ?? '')
+  }
   return parts.map((part, i) => {
     const m = /^\*\*(.+)\*\*$/.exec(part) ?? /^__(.+)__$/.exec(part)
-    return m ? <strong key={i}>{m[1]}</strong> : <span key={i}>{part}</span>
+    return m ? <strong key={i}>{clean(m[1])}</strong> : <span key={i}>{clean(part)}</span>
   })
 }
 
@@ -286,7 +293,7 @@ export default function CoachChat({ messages, loaded, sending, sendMessage, actO
                   <div className="coach-proposal-title">{m.proposedWorkout.title}</div>
                   <ul className="coach-proposal-exercises">
                     {m.proposedWorkout.exercises.map((ex, i) => (
-                      <li key={i}>{ex.name} — {ex.sets.length}×{ex.sets[0]?.reps ?? '?'}</li>
+                      <li key={i}>{ex.name} — {ex.sets.length}×{ex.sets[0]?.reps ?? '?'}{ex.sets[0]?.weightLbs ? ` @ ${ex.sets[0].weightLbs} lb` : ''}</li>
                     ))}
                   </ul>
                   {m.proposedWorkoutActedAs ? (

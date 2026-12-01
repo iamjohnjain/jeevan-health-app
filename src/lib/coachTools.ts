@@ -113,7 +113,7 @@ export const COACH_TOOLS: GroqToolDef[] = [
                     type: 'object',
                     properties: {
                       reps: { type: 'number' },
-                      weightLbs: { type: 'number', description: 'Use 0 if their working weight for this lift is unknown — they can fill it in.' },
+                      weightLbs: { type: 'number', description: 'Working weight in lbs: about the dosing % of their estimated 1RM for this lift (from the briefing). Use 0 only if they have no history for it.' },
                     },
                     required: ['reps', 'weightLbs'],
                   },
@@ -424,11 +424,14 @@ export async function buildCoachBriefing(): Promise<string> {
     const lines = [
       'EXERCISE_SCIENCE (source of truth for every workout, template and coaching answer — use these, not generic formulas like 220−age):',
       ...PRESCRIPTION_RULES.map(r => `- ${r}`),
+      'PLANS: when proposing a workout, give every lift a working weight from the user\'s e1RMs and the dosing % (round to a realistic plate/dumbbell step); use 0 only for lifts with no history.',
+      'APP: the only screens are Today, Workout, Meals, Coach, Profile and Settings (plus Weekly Wrap). Never mention screens or features not in that list.',
+      'Plain text only: no markdown headings, tables or italics; **bold** sparingly.',
       'USER_NUMBERS:',
       `- Age ${n.ageYears ?? 'unknown'}; resting HR ${n.restingHeartRate ?? 'unknown'} bpm; est. max HR ${n.estimatedMaxHeartRate ?? 'unknown'} bpm (208 − 0.7×age).`,
       z ? `- Aerobic zones (${z.basis === 'HRR' ? 'heart-rate reserve' : '% of max HR'}): moderate ${z.moderate.min}–${z.moderate.max} bpm, vigorous ${z.vigorous.min}–${z.vigorous.max} bpm.` : '- Aerobic zones: need date of birth in profile.',
       n.estimated1RMs.length
-        ? `- Est. 1RMs (lbs, last 60 days): ${n.estimated1RMs.slice(0, 8).map(e => `${e.exercise} ${e.e1rmLbs} (${e.from})`).join('; ')}.`
+        ? `- Est. 1RMs (lbs, last 60 days): ${n.estimated1RMs.slice(0, 6).map(e => `${e.exercise} ${e.e1rmLbs} (${e.from})`).join('; ')}.`
         : '- No recent lifts logged yet.',
     ]
     briefingCache = { at: Date.now(), text: lines.join('\n') }

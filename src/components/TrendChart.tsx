@@ -106,7 +106,8 @@ export default function TrendChart({
   const latest   = fmt(lastVal)
 
   // X-axis label indices
-  const labelCount = Math.min(filtered.length, period === '7d' ? 7 : 5)
+  // "Nov 25" at 9px is ~30px wide; keep ≥ 52px per label so they never touch.
+  const labelCount = Math.max(2, Math.min(filtered.length, period === '7d' ? 7 : 5, Math.floor(w / 52)))
   const labelIndices: number[] = []
   for (let i = 0; i < labelCount; i++) {
     labelIndices.push(Math.round((filtered.length - 1) * (i / Math.max(labelCount - 1, 1))))
@@ -287,7 +288,12 @@ export default function TrendChart({
         )}
 
         {/* X-axis labels */}
-        {uniqueIndices.map(i => (
+        {uniqueIndices.filter((i, k, arr) => {
+          // Drop any label crowding its neighbour (last label always kept).
+          if (k === 0 || i === filtered.length - 1) return true
+          const next = arr[k + 1]
+          return xScale(i) - xScale(arr[k - 1]) >= 44 && (next == null || xScale(next) - xScale(i) >= 44)
+        }).map(i => (
           <text
             key={i}
             x={xScale(i)}
