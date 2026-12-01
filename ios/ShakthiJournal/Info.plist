@@ -14,14 +14,14 @@
 	     moment anything (an <input capture> tap or a getUserMedia() call)
 	     touches the camera — it does not show a permission dialog first. -->
 	<key>NSCameraUsageDescription</key>
-	<string>Jeevan uses your camera so you can snap a photo of a meal, receipt, or barcode and get an instant nutrition estimate.</string>
+	<string>Jeevan AI Health Coach uses your camera so you can snap a photo of a meal, receipt, or barcode and get an instant nutrition estimate.</string>
 
 	<!-- Microphone — required for voice dictation (the mic button in chat,
 	     nutrition logging, and workout templates). Same hard-crash rule as
 	     the camera above: without this key, getUserMedia({audio:true})
 	     kills the app outright instead of prompting. -->
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Jeevan uses your microphone so you can dictate meals, workouts, and messages to your coach instead of typing them.</string>
+	<string>Jeevan AI Health Coach uses your microphone so you can dictate meals, workouts, and messages to your coach instead of typing them.</string>
 
 	<!-- HealthKit read — required, or App Store will reject the binary.
 	     Rewritten: the previous text claimed this data is "never shared
@@ -37,7 +37,7 @@
 	     unimplemented feature (see HealthKitManager.swift — the matching
 	     typesToShare write-authorization request was removed alongside this). -->
 	<key>NSHealthShareUsageDescription</key>
-	<string>Jeevan reads your health data from Apple Health to sync it to your own personal dashboard and power your AI coach's recommendations. It's stored in your own private account and is never sold or shared with advertisers.</string>
+	<string>Jeevan AI Health Coach reads your health data from Apple Health to sync it to your own personal dashboard and power your AI coach's recommendations. It's stored in your own private account and is never sold or shared with advertisers.</string>
 
 	<!-- Google sign-in redirect — caught by ASWebAuthenticationSession, not app URL
 	     handling, but registered here too so the scheme is reserved and documented. -->
@@ -61,7 +61,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleDisplayName</key>
-	<string>Jeevan</string>
+	<string>Jeevan AI Health Coach</string>
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>

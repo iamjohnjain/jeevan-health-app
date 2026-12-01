@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence } from 'motion/react'
-import { ChevronLeft, ChevronRight, X, CheckCircle2, RefreshCw } from 'lucide-react'
+import { X, CheckCircle2, RefreshCw, Scale, Footprints } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { kgToLbs, localDateStr } from '../data/config'
 import { useUnits } from '../hooks/useUnits'
@@ -175,7 +175,7 @@ interface Props {
 export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latestSleep }: Props) {
   const navigate = useNavigate()
   const units = useUnits()
-  const [typeIdx, setTypeIdx] = useState(0)
+  const typeIdx = 0 // weight drives the outer ring + stats; steps is the inner ring
   const [profile,        setProfile]        = useState<ProfileData | null>(null)
   const [nutritionGoals, setNutritionGoals] = useState<Pick<NutritionGoals, 'proteinG' | 'calories'>>({ proteinG: 200, calories: 2300 })
   const [stepGoal,       setStepGoal]       = useState(10_000)
@@ -360,6 +360,10 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
     setEditingGoal(true)
   }
 
+  // ── Inner ring: today's steps ──
+  const stepsToday = snapshot.steps ?? null
+  const stepsPct = stepsToday != null && stepGoal > 0 ? clamp(stepsToday / stepGoal * 100) : 0
+
   const touchStartX = useRef<number>(0)
   const touchStartY = useRef<number>(0)
   const didSwipe = useRef<boolean>(false)
@@ -382,10 +386,7 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
     // afterward and opened the detail modal (plus triggered a sync) as if
     // it had been a deliberate tap. Treat any swipe with either axis past
     // the threshold as "not a tap," regardless of direction.
-    if (Math.abs(dx) > 40) {
-      didSwipe.current = true
-      if (dx < 0) next(); else prev()
-    } else if (Math.abs(dy) > 40) {
+    if (Math.abs(dx) > 40 || Math.abs(dy) > 40) {
       didSwipe.current = true
     }
   }
@@ -420,8 +421,17 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
   const displayPct = hasData && hasGoal ? Math.max(pct, 4) : pct
   const strokeOffset = C - (displayPct / 100) * C
 
-  function prev() { setTypeIdx(i => (i - 1 + GOAL_TYPES.length) % GOAL_TYPES.length) }
-  function next() { setTypeIdx(i => (i + 1) % GOAL_TYPES.length) }
+  // Inner (steps) ring geometry + arc-end icon positions
+  const R2 = 64
+  const C2 = 2 * Math.PI * R2
+  const stepsDisplayPct = stepsToday ? Math.max(stepsPct, 4) : 0
+  const stepsOffset = C2 - (stepsDisplayPct / 100) * C2
+  const endPoint = (r: number, p: number) => {
+    const a = (p / 100) * 2 * Math.PI - Math.PI / 2
+    return { x: 104 + r * Math.cos(a), y: 104 + r * Math.sin(a) }
+  }
+  const wEnd = endPoint(R, displayPct)
+  const sEnd = endPoint(R2, stepsDisplayPct)
 
   const changeColor = change != null
     ? (cfg.higherIsBetter ? (change > 0 ? 'var(--green)' : 'var(--accent)') : (change < 0 ? 'var(--green)' : 'var(--accent)'))
@@ -429,21 +439,17 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
 
   return (
     <>
-      <div className="goal-ring-card" onClick={handleCardClick} role="button" tabIndex={0}
+      <div className="goal-ring-card" onClick={handleCardClick} role="button" tabIndex={0} data-no-press-glow data-press-plain
         onKeyDown={e => e.key === 'Enter' && openDetail()}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         style={{ '--goal-glow-op': GLOW_INTENSITY[goalType] } as React.CSSProperties}>
 
         <div className="goal-ring-header">
-          <span className="goal-ring-type-label">{cfg.label}</span>
+          <span className="goal-ring-type-label">Daily Goals</span>
         </div>
 
         <div className="goal-ring-body">
-          <button className="goal-ring-nav" onClick={e => { e.stopPropagation(); prev() }} aria-label="Previous goal">
-            <ChevronLeft size={18} />
-          </button>
-
           <div className="goal-ring-svg-wrap">
             <svg width={208} height={208} viewBox="0 0 208 208">
               <defs>
@@ -472,24 +478,46 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                 filter={`url(#gr-glow-${goalType})`}
                 style={{ transition: 'stroke-dashoffset 1.3s cubic-bezier(0.4,0,0.2,1)' }}
               />
+              {/* Inner ring: today's steps */}
+              <circle cx="104" cy="104" r={R2} fill="none" style={{ stroke: 'var(--ring-track)' }} strokeWidth="10" />
+              <circle cx="104" cy="104" r={R2} fill="none"
+                stroke="url(#gr-ring-gradient)" strokeWidth="10" strokeLinecap="round"
+                strokeDasharray={`${C2} ${C2}`}
+                strokeDashoffset={animated ? stepsOffset : C2}
+                transform="rotate(-90 104 104)" opacity="0.85"
+                style={{ transition: 'stroke-dashoffset 1.3s cubic-bezier(0.4,0,0.2,1) .15s' }}
+              />
+              {/* Icons riding the end of each arc */}
+              {animated && hasData && hasGoal && (
+                <g className="goal-ring-end-icon">
+                  <circle cx={wEnd.x} cy={wEnd.y} r="11" fill="#fff" />
+                  <Scale x={wEnd.x - 7} y={wEnd.y - 7} width={14} height={14} color="#6B4FE0" strokeWidth={2.4} />
+                </g>
+              )}
+              {animated && stepsToday != null && stepsToday > 0 && (
+                <g className="goal-ring-end-icon">
+                  <circle cx={sEnd.x} cy={sEnd.y} r="9" fill="#fff" />
+                  <Footprints x={sEnd.x - 6} y={sEnd.y - 6} width={12} height={12} color="#6B4FE0" strokeWidth={2.4} />
+                </g>
+              )}
               {/* Center: value */}
               {hasData ? (
                 <>
-                  <text x="104" y="88" textAnchor="middle" dominantBaseline="middle"
-                    fontSize="36" fontWeight="700"
+                  <text x="104" y="94" textAnchor="middle" dominantBaseline="middle"
+                    fontSize="30" fontWeight="700"
                     fontFamily="-apple-system,'SF Pro Display',sans-serif"
                     style={{ fill: 'var(--text-primary)', letterSpacing: '-1px' }}>
                     {cfg.format(current!)}
                   </text>
-                  <text x="104" y="114" textAnchor="middle"
+                  <text x="104" y="117" textAnchor="middle"
                     style={{ fill: 'var(--text-secondary)' }} fontSize="12"
                     fontFamily="-apple-system,sans-serif">
                     {displayUnit}
                   </text>
-                  <text x="104" y="132" textAnchor="middle"
+                  <text x="104" y="131" textAnchor="middle"
                     style={{ fill: 'var(--text-tertiary)' }} fontSize="10"
                     fontFamily="-apple-system,sans-serif">
-                    {goalVal == null ? 'Set a goal to see progress' : `${Math.round(pct)}% of goal${isStaleWeight && latestWeight ? ` · ${shortDate(latestWeight.date)}` : ''}`}
+                    {goalVal == null ? 'Set a goal' : `${Math.round(pct)}% of goal${isStaleWeight && latestWeight ? ` · ${shortDate(latestWeight.date)}` : ''}`}
                   </text>
                 </>
               ) : (
@@ -501,12 +529,9 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
               )}
             </svg>
 
-            {/* Dot pagination */}
-            <div className="goal-ring-dots">
-              {GOAL_TYPES.map((_, i) => (
-                <span key={i} className={`goal-ring-dot ${i === typeIdx ? 'goal-ring-dot--active' : ''}`}
-                  style={i === typeIdx ? { background: 'var(--gradient-brand)' } : undefined} />
-              ))}
+            <div className="goal-ring-legend">
+              <span><Scale size={12} /> Weight</span>
+              <span><Footprints size={12} /> {stepsToday != null ? `${Math.round(stepsToday).toLocaleString()} / ${stepGoal.toLocaleString()} steps` : 'Steps'}</span>
             </div>
 
             {neverWeighed && (
@@ -519,9 +544,6 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
             )}
           </div>
 
-          <button className="goal-ring-nav" onClick={e => { e.stopPropagation(); next() }} aria-label="Next goal">
-            <ChevronRight size={18} />
-          </button>
         </div>
 
         {/* Stats row */}
@@ -591,7 +613,7 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                 wrapper; the outer shell only clips. */}
             <div className="goal-ring-modal-scroll">
             <div className="goal-ring-modal-header">
-              <span className="goal-ring-modal-title">{cfg.label}</span>
+              <span className="goal-ring-modal-title">My Goals</span>
               <button className="goal-ring-modal-close" onClick={() => setShowDetail(false)} aria-label="Close">
                 <X size={20} />
               </button>
@@ -604,6 +626,10 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                   scrolling to reach the bottom of the form. */}
               {!(goalType === 'weight' && editingGoal) && (
                 <>
+                  <div className="goal-ring-steps-head">
+                    <span className="goal-ring-steps-icon"><Scale size={16} /></span>
+                    <span className="goal-ring-steps-title">Weight Goal</span>
+                  </div>
                   <div className="goal-ring-modal-pct">
                     <span className="goal-ring-modal-pct-num goal-ring-modal-pct-num--gradient">
                       {Math.round(pct)}%
@@ -716,6 +742,29 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                     setEditingGoal(false)
                   }}
                 />
+              )}
+
+              {!editingGoal && (
+                <div className="goal-ring-steps-block">
+                  <div className="goal-ring-steps-head">
+                    <span className="goal-ring-steps-icon"><Footprints size={16} /></span>
+                    <span className="goal-ring-steps-title">Daily Steps</span>
+                    <span className="goal-ring-steps-pct">{Math.round(stepsPct)}%</span>
+                  </div>
+                  <div className="goal-ring-steps-bar"><span style={{ width: `${stepsPct}%` }} /></div>
+                  <div className="goal-ring-modal-rows">
+                    {([
+                      ['Today', stepsToday != null ? `${Math.round(stepsToday).toLocaleString()} steps` : '—'],
+                      ['Goal', `${stepGoal.toLocaleString()} steps`],
+                      ['Remaining', stepsToday != null ? (stepsToday >= stepGoal ? 'Goal reached' : `${Math.round(stepGoal - stepsToday).toLocaleString()} steps to go`) : '—'],
+                    ] as [string, string][]).map(([l, v]) => (
+                      <div key={l} className="goal-ring-modal-row">
+                        <span className="goal-ring-modal-row-label">{l}</span>
+                        <span className="goal-ring-modal-row-val">{v}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
 
               <div className="goal-ring-modal-actions">

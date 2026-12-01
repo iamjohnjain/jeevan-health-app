@@ -594,3 +594,23 @@
   outline: none;
   border-color: var(--accent);
 }
+
+/* ── Daily Goals: two concentric rings ── */
+.goal-ring-legend {
+  display: flex; justify-content: center; gap: 14px; margin-top: 6px;
+  font-size: 11.5px; color: var(--text-secondary);
+}
+.goal-ring-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.goal-ring-legend svg { color: var(--purple); }
+.goal-ring-end-icon { filter: drop-shadow(0 1px 3px rgba(0,0,0,.35)); }
+
+.goal-ring-steps-block { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border-subtle); }
+.goal-ring-steps-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.goal-ring-steps-icon {
+  width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+  color: #fff; background: var(--gradient-brand); flex: none;
+}
+.goal-ring-steps-title { flex: 1; font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.goal-ring-steps-pct { font-size: 15px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.goal-ring-steps-bar { height: 8px; border-radius: 99px; background: var(--ring-track); overflow: hidden; margin-bottom: 8px; }
+.goal-ring-steps-bar span { display: block; height: 100%; border-radius: inherit; background: var(--gradient-brand-wide); }

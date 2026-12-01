@@ -483,10 +483,20 @@ struct WebAppView: UIViewRepresentable {
             } else if statuses.contains(where: { $0 == .denied || $0 == .restricted }) {
                 decisionHandler(.deny)
             } else {
-                // At least one of the requested types is still .notDetermined —
-                // triggers the real system dialog for whichever type(s) haven't
-                // been asked yet.
-                decisionHandler(.prompt)
+                // Still undecided: ask iOS directly (the native dialog names the
+                // APP — "Jeevan AI Health Coach Would Like to Access the
+                // Camera"), then grant/deny the page ourselves. Returning
+                // .prompt instead made WebKit show its own second dialog
+                // naming the website's domain.
+                let pending = avTypes.filter { AVCaptureDevice.authorizationStatus(for: $0) == .notDetermined }
+                func ask(_ remaining: [AVMediaType], _ allGranted: Bool) {
+                    guard let next = remaining.first else {
+                        DispatchQueue.main.async { decisionHandler(allGranted ? .grant : .deny) }
+                        return
+                    }
+                    AVCaptureDevice.requestAccess(for: next) { ok in ask(Array(remaining.dropFirst()), allGranted && ok) }
+                }
+                ask(pending, true)
             }
         }
 

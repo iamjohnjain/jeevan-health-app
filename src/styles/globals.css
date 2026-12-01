@@ -436,18 +436,23 @@ button:not(:disabled):active *,
 [role="button"]:not([aria-disabled="true"]):active * {
   text-shadow: 0 0 10px var(--press-glow);
 }
+/* data-press-plain: big visual cards (the Daily Goals rings) where a glow on
+   the numbers and rings reads as a glitch — no glow, no white ink. */
+[data-press-plain]:active, [data-press-plain]:active * {
+  text-shadow: none !important; filter: none !important;
+}
 /* Dark mode: pressed text turns white. Light mode keeps each control's own
    ink (white stays white on gradient buttons, dark stays dark on cards). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) button:not(:disabled):active,
   :root:not([data-theme="light"]) button:not(:disabled):active *,
-  :root:not([data-theme="light"]) [role="button"]:not([aria-disabled="true"]):active,
-  :root:not([data-theme="light"]) [role="button"]:not([aria-disabled="true"]):active * { color: #fff !important; }
+  :root:not([data-theme="light"]) [role="button"]:not([aria-disabled="true"]):not([data-press-plain]):active,
+  :root:not([data-theme="light"]) [role="button"]:not([aria-disabled="true"]):not([data-press-plain]):active *:not([data-press-plain] *) { color: #fff !important; }
 }
 :root[data-theme="dark"] button:not(:disabled):active,
 :root[data-theme="dark"] button:not(:disabled):active *,
-:root[data-theme="dark"] [role="button"]:not([aria-disabled="true"]):active,
-:root[data-theme="dark"] [role="button"]:not([aria-disabled="true"]):active * { color: #fff !important; }
+:root[data-theme="dark"] [role="button"]:not([aria-disabled="true"]):not([data-press-plain]):active,
+:root[data-theme="dark"] [role="button"]:not([aria-disabled="true"]):not([data-press-plain]):active *:not([data-press-plain] *) { color: #fff !important; }
 button:not(:disabled):active svg,
 [role="button"]:not([aria-disabled="true"]):active svg {
   filter: drop-shadow(0 0 4px var(--press-glow));
