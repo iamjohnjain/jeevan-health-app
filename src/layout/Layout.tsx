@@ -4,6 +4,7 @@ import { getSetting, setSetting } from '../db'
 import { getProfile } from '../db/profileStore'
 import { useAuth } from '../context/AuthContext'
 import { useWeeklyWrapNotice } from '../hooks/useWeeklyWrapNotice'
+import { syncReminders } from '../db/reminderStore'
 import Sidebar from './Sidebar'
 import BottomNav from './BottomNav'
 import Toast from '../components/Toast'
@@ -29,6 +30,20 @@ export default function Layout() {
     const bump = () => setDataVersion(v => v + 1)
     window.addEventListener('jeevan-data-reloaded', bump)
     return () => window.removeEventListener('jeevan-data-reloaded', bump)
+  }, [])
+
+  // Smart reminders: re-plan the next 7 days on launch and shortly after
+  // anything is logged, so finished items (weigh-in, a meal, a workout)
+  // drop today's reminder for them. No-op outside the iOS app.
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined
+    const resync = () => { clearTimeout(t); t = setTimeout(() => { void syncReminders().catch(() => {}) }, 2500) }
+    resync()
+    const events = ['jeevan-data-changed', 'jeevan-data-reloaded', 'daily-log-updated', 'native-health-sync-complete', 'nutrition-updated', 'workout-saved']
+    events.forEach(e => window.addEventListener(e, resync))
+    const onVisible = () => { if (document.visibilityState === 'visible') resync() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { clearTimeout(t); events.forEach(e => window.removeEventListener(e, resync)); document.removeEventListener('visibilitychange', onVisible) }
   }, [])
 
   // Remember when Apple Health last synced (native syncs don't write

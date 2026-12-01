@@ -103,6 +103,7 @@ export async function saveWorkout(workout: Omit<WorkoutSession, 'id' | 'createdA
   const full: WorkoutSession = { ...workout, exercises: annotated, id, createdAt: now, updatedAt: now }
   await db.put('workouts', full)
   void syncEngine.queueWrite('workouts', 'upsert', full.id, full)
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('workout-saved'))
   showToast('Workout saved')
   return full
 }
@@ -114,6 +115,7 @@ export async function updateWorkout(id: string, updates: Partial<WorkoutSession>
   const updated = { ...existing, ...updates, updatedAt: new Date().toISOString() }
   await db.put('workouts', updated)
   void syncEngine.queueWrite('workouts', 'upsert', id, updated)
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('workout-saved'))
   if (!opts?.silent) showToast('Workout updated')
 }
 
@@ -121,6 +123,7 @@ export async function deleteWorkout(id: string): Promise<void> {
   const db = await getDB()
   await db.delete('workouts', id)
   void syncEngine.queueWrite('workouts', 'delete', id, { id })
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('workout-saved'))
   showToast('Workout deleted', 'info')
 }
 

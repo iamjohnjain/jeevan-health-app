@@ -11,6 +11,7 @@ import ImportPage from './components/ImportPage'
 import ConnectedAccounts from './pages/ConnectedAccounts'
 import SyncHistory from './pages/SyncHistory'
 import Settings from './pages/Settings'
+import ReminderSettings from './pages/ReminderSettings'
 import DataSyncSettings from './pages/DataSyncSettings'
 import DevDiagnostics from './pages/DevDiagnostics'
 import ImportAppleHealth from './pages/ImportAppleHealth'
@@ -64,6 +65,7 @@ export default function App() {
           <Route path="/sync-history" element={<SyncHistory />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/settings/data" element={<DataSyncSettings />} />
+          <Route path="/settings/reminders" element={<ReminderSettings />} />
           <Route path="/settings/backup" element={<BackupRestorePage />} />
           <Route path="/dashboard-settings" element={<DashboardSettings />} />
           {/* Dev-only diagnostics — unconditionally reachable in production

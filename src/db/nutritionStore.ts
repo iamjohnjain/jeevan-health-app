@@ -15,6 +15,7 @@ export async function addNutritionEntry(entry: Omit<NutritionEntry, 'id' | 'crea
   const full: NutritionEntry = { ...entry, id, createdAt: new Date().toISOString() }
   await db.put('nutrition_entries', full)
   void syncEngine.queueWrite('nutrition_entries', 'upsert', full.id, full)
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('nutrition-updated'))
   showToast('Meal logged')
   return full
 }
@@ -23,6 +24,7 @@ export async function deleteNutritionEntry(id: string): Promise<void> {
   const db = await getDB()
   await db.delete('nutrition_entries', id)
   void syncEngine.queueWrite('nutrition_entries', 'delete', id, { id })
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('nutrition-updated'))
   showToast('Entry removed', 'info')
 }
 
@@ -33,6 +35,7 @@ export async function updateNutritionEntry(id: string, updates: Partial<Omit<Nut
   const updated = { ...existing, ...updates, updatedAt: new Date().toISOString() }
   await db.put('nutrition_entries', updated)
   void syncEngine.queueWrite('nutrition_entries', 'upsert', id, updated)
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('nutrition-updated'))
   showToast('Entry updated')
 }
 

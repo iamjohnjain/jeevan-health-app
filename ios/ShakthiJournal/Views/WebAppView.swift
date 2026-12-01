@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import AVFoundation
+import UserNotifications
 
 /// Full-screen WKWebView that loads the Jeevan web app — hardened to a
 /// single exact trusted origin (`TrustedWebOrigin.production`). See
@@ -561,6 +562,8 @@ struct WebAppView: UIViewRepresentable {
                 DispatchQueue.main.async { [weak self] in
                     self?.presentShareSheet(files: files)
                 }
+            case .scheduleReminders(let reminders):
+                ReminderScheduler.replaceAll(with: reminders)
             }
         }
 
@@ -722,5 +725,52 @@ private extension String {
             .replacingOccurrences(of: "\"", with: "\\\"")
             .replacingOccurrences(of: "\n", with: "\\n")
             .replacingOccurrences(of: "\r", with: "\\r")
+    }
+}
+
+// MARK: - Smart reminders (local notifications)
+
+
+/// Local notifications for Jeevan's smart reminders. The web app computes a
+/// rolling 7-day schedule (skipping anything already done today) and sends
+/// it whenever data changes; this replaces every pending Jeevan reminder
+/// with that schedule. Permission is requested the first time a non-empty
+/// schedule arrives, never before the user turns reminders on.
+enum ReminderScheduler {
+    static let idPrefix = "jeevan.reminder."
+
+    static func replaceAll(with reminders: [BridgeMessageValidator.Reminder]) {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { pending in
+            let ours = pending.map(\.identifier).filter { $0.hasPrefix(idPrefix) }
+            center.removePendingNotificationRequests(withIdentifiers: ours)
+            guard !reminders.isEmpty else { return }
+
+            center.getNotificationSettings { settings in
+                switch settings.authorizationStatus {
+                case .authorized, .provisional, .ephemeral:
+                    add(reminders, to: center)
+                case .notDetermined:
+                    center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                        if granted { add(reminders, to: center) }
+                    }
+                default:
+                    break // denied — the user can re-enable in iOS Settings
+                }
+            }
+        }
+    }
+
+    private static func add(_ reminders: [BridgeMessageValidator.Reminder], to center: UNUserNotificationCenter) {
+        let now = Date()
+        for r in reminders {
+            guard let fire = Calendar.current.date(from: r.fireAt), fire > now else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = r.title
+            content.body = r.body
+            content.sound = .default
+            let trigger = UNCalendarNotificationTrigger(dateMatching: r.fireAt, repeats: false)
+            center.add(UNNotificationRequest(identifier: idPrefix + r.id, content: content, trigger: trigger))
+        }
     }
 }

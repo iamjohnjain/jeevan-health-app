@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import {
-  Shield, ChevronRight, Smartphone, LayoutDashboard, Ruler, RefreshCw, Moon, Cloud, Heart,
+  Shield, ChevronRight, Smartphone, LayoutDashboard, Ruler, RefreshCw, Moon, Cloud, Heart, Bell,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useUnits } from '../hooks/useUnits'
@@ -250,6 +250,15 @@ export default function Settings() {
                 <span className="jset-chip-dot" />{ah.connected ? 'Connected' : 'Not Connected'}
               </span>
             )}
+            <ChevronRight size={18} className="jset-chev" />
+          </button>
+          <div className="jset-divider" />
+          <button type="button" className="jset-row" onClick={() => navigate('/settings/reminders')}>
+            <Tile icon={Bell} />
+            <span className="jset-row-text">
+              <span className="jset-row-label">Reminders</span>
+              <span className="jset-row-desc">Weigh-ins, meals and training — timed to your habits</span>
+            </span>
             <ChevronRight size={18} className="jset-chev" />
           </button>
           <div className="jset-divider" />

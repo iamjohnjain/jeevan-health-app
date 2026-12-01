@@ -36,6 +36,28 @@ enum BridgeMessageValidator {
         case shareImage(data: Data, filename: String)
         /// Exported data files (CSV) for the share sheet — Files, AirDrop, Mail.
         case shareFiles([SharedFile])
+        /// Replace all pending Jeevan reminders with this schedule (may be empty = cancel all).
+        case scheduleReminders([Reminder])
+    }
+
+    struct Reminder: Equatable {
+        let id: String
+        let fireAt: DateComponents   // local calendar date + time
+        let title: String
+        let body: String
+    }
+    static let maxReminders = 64
+
+    /// 'YYYY-MM-DDTHH:MM' (local) → components, or nil if malformed.
+    static func parseLocalDateTime(_ s: String) -> DateComponents? {
+        let parts = s.split(separator: "T")
+        guard parts.count == 2 else { return nil }
+        let d = parts[0].split(separator: "-").compactMap { Int($0) }
+        let t = parts[1].split(separator: ":").compactMap { Int($0) }
+        guard d.count == 3, t.count == 2,
+              (2000...2100).contains(d[0]), (1...12).contains(d[1]), (1...31).contains(d[2]),
+              (0...23).contains(t[0]), (0...59).contains(t[1]) else { return nil }
+        return DateComponents(year: d[0], month: d[1], day: d[2], hour: t[0], minute: t[1])
     }
 
     struct SharedFile: Equatable {
@@ -116,6 +138,20 @@ enum BridgeMessageValidator {
             let raw = (dict["filename"] as? String) ?? "Jeevan.png"
             let safe = String(raw.filter { $0.isLetter || $0.isNumber || " -_.".contains($0) }.prefix(80))
             return .shareImage(data: data, filename: safe.isEmpty ? "Jeevan.png" : safe)
+
+        case "scheduleReminders":
+            guard let list = dict["items"] as? [[String: Any]], list.count <= maxReminders else { return nil }
+            var out: [Reminder] = []
+            for item in list {
+                guard let id = item["id"] as? String, !id.isEmpty, id.count <= 64,
+                      id.allSatisfy({ $0.isLetter || $0.isNumber || "-_.".contains($0) }),
+                      let at = item["fireAt"] as? String, let comps = parseLocalDateTime(at),
+                      let title = item["title"] as? String, !title.isEmpty, title.count <= 80,
+                      let body = item["body"] as? String, body.count <= 240
+                else { return nil }
+                out.append(Reminder(id: id, fireAt: comps, title: title, body: body))
+            }
+            return .scheduleReminders(out)
 
         case "shareFiles":
             guard let list = dict["files"] as? [[String: Any]], !list.isEmpty, list.count <= maxShareFiles else { return nil }
