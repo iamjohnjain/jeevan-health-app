@@ -28,18 +28,27 @@ export function useNutritionSettings() {
   const [loaded,      setLoaded]           = useState(false)
 
   useEffect(() => {
-    Promise.all([
-      getSetting<MealStyle>('meal-style', 'standard'),
-      getSetting<string[]>('meal-labels', DEFAULT_STANDARD_LABELS),
-      getSetting<number>('active-meals', 4),
-      getSetting<NutritionGoals>('nutrition-goals', DEFAULT_GOALS),
-    ]).then(([style, labels, active, g]) => {
-      setMealStyleState(style)
-      setMealLabelsState(labels)
-      setActiveMealsState(active)
-      setGoalsState({ ...DEFAULT_GOALS, ...g })
-      setLoaded(true)
-    })
+    let alive = true
+    function load() {
+      Promise.all([
+        getSetting<MealStyle>('meal-style', 'standard'),
+        getSetting<string[]>('meal-labels', DEFAULT_STANDARD_LABELS),
+        getSetting<number>('active-meals', 4),
+        getSetting<NutritionGoals>('nutrition-goals', DEFAULT_GOALS),
+      ]).then(([style, labels, active, g]) => {
+        if (!alive) return
+        setMealStyleState(style)
+        setMealLabelsState(labels)
+        setActiveMealsState(active)
+        setGoalsState({ ...DEFAULT_GOALS, ...g })
+        setLoaded(true)
+      })
+    }
+    load()
+    // Targets can change outside this screen (metabolism check-in applying
+    // a measured target, or another device via sync) — re-read when they do.
+    window.addEventListener('jeevan-data-changed', load)
+    return () => { alive = false; window.removeEventListener('jeevan-data-changed', load) }
   }, [])
 
   const setMealStyle = useCallback((style: MealStyle) => {

@@ -35,6 +35,7 @@ import AnimatedOverlay from '../components/motion/AnimatedOverlay'
 import AnimatedSheet from '../components/motion/AnimatedSheet'
 import WeightGoalEditor from '../components/WeightGoalEditor'
 // logStore removed — water logging retired
+import MetabolismCard from '../components/MetabolismCard'
 import './NutritionPage.css'
 
 function todayStr() { return localDateStr() }
@@ -1435,6 +1436,8 @@ export default function NutritionPage() {
       </div>
 
       <WeekStreakBar dates={thisWeekDates} logged={weekLogged} today={realToday} viewDate={viewDate} onSelectDate={setViewDate} streak={streak} />
+
+      {isToday && <MetabolismCard />}
 
       {/* Summary ring + macro bars — tap to edit goals directly */}
       <div className="nutrition-summary" role="button" tabIndex={0}
