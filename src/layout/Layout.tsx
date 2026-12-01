@@ -113,7 +113,7 @@ export default function Layout() {
       <BottomNav />
       <Toast />
       {bannerVisible && (
-        <WeeklyWrapBanner onOpen={() => setShowWrap(true)} onDismiss={dismiss} />
+        <WeeklyWrapBanner review={pendingReview ?? undefined} onOpen={() => setShowWrap(true)} onDismiss={dismiss} />
       )}
       {pendingReview && showWrap && (
         <WeeklyWrapCard
