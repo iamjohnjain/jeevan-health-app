@@ -13,6 +13,8 @@
 	     receipts, barcodes). Without this key, iOS hard-crashes the app the
 	     moment anything (an <input capture> tap or a getUserMedia() call)
 	     touches the camera — it does not show a permission dialog first. -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>Jeevan AI Health Coach uses Face ID to unlock your private progress photos.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Jeevan AI Health Coach uses your camera so you can snap a photo of a meal, receipt, or barcode and get an instant nutrition estimate.</string>
 

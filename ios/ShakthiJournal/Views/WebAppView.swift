@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import AVFoundation
+import LocalAuthentication
 import UserNotifications
 
 /// Full-screen WKWebView that loads the Jeevan web app — hardened to a
@@ -575,7 +576,34 @@ struct WebAppView: UIViewRepresentable {
                 }
             case .scheduleReminders(let reminders):
                 ReminderScheduler.replaceAll(with: reminders)
+            case .authenticate(let id, let biometricOnly, let reason):
+                let ctx = LAContext()
+                ctx.localizedFallbackTitle = biometricOnly ? "" : nil
+                let policy: LAPolicy = biometricOnly ? .deviceOwnerAuthenticationWithBiometrics : .deviceOwnerAuthentication
+                var err: NSError?
+                guard ctx.canEvaluatePolicy(policy, error: &err) else {
+                    reply(id, "{ok:false,error:'unavailable'}"); return
+                }
+                ctx.evaluatePolicy(policy, localizedReason: reason) { [weak self] ok, _ in
+                    DispatchQueue.main.async { self?.reply(id, ok ? "{ok:true}" : "{ok:false}") }
+                }
+            case .biometryInfo(let id):
+                let ctx = LAContext()
+                var err: NSError?
+                let can = ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &err)
+                let kind: String
+                switch ctx.biometryType {
+                case .faceID: kind = "faceID"
+                case .touchID: kind = "touchID"
+                default: kind = "none"
+                }
+                DispatchQueue.main.async { [weak self] in self?.reply(id, "{available:\(can),type:'\(kind)'}") }
             }
+        }
+
+        /// Answers a JS request; `id` is validated to [A-Za-z0-9_-].
+        private func reply(_ id: String, _ payload: String) {
+            webView?.evaluateJavaScript("window.__jeevanNativeReply && window.__jeevanNativeReply('\(id)', \(payload))")
         }
 
         /// iOS share sheet for an image the web app rendered (Save Image,

@@ -550,3 +550,7 @@
   background-origin: border-box !important; background-clip: padding-box, border-box !important;
   border: 1.5px solid transparent !important; box-shadow: 0 0 12px color-mix(in srgb, var(--tag, var(--purple)) 35%, transparent) !important;
 }
+.wpr-title-row { display: flex; align-items: center; gap: 12px; }
+/* Chips stretch to fill each row — no ragged empty space on the right */
+.pci-tags .pci-tag { flex: 1 1 auto; justify-content: center; }
+.pci-tags .pci-tag--add { flex: 0 0 34px; }

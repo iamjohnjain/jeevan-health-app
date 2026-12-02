@@ -38,6 +38,16 @@ enum BridgeMessageValidator {
         case shareFiles([SharedFile])
         /// Replace all pending Jeevan reminders with this schedule (may be empty = cancel all).
         case scheduleReminders([Reminder])
+        /// Face ID / Touch ID (biometricOnly) or biometrics-then-iPhone-passcode.
+        case authenticate(requestId: String, biometricOnly: Bool, reason: String)
+        case biometryInfo(requestId: String)
+    }
+
+    /// Request ids round-trip back into JS, so keep them to a safe charset.
+    static func safeRequestId(_ v: Any?) -> String? {
+        guard let s = v as? String, (1...40).contains(s.count),
+              s.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }) else { return nil }
+        return s
     }
 
     struct Reminder: Equatable {
@@ -122,6 +132,15 @@ enum BridgeMessageValidator {
 
         case "signOut":
             return .signOut
+
+        case "authenticate":
+            guard let id = safeRequestId(dict["requestId"]) else { return nil }
+            let reason = String(((dict["reason"] as? String) ?? "Unlock your progress photos").prefix(120))
+            return .authenticate(requestId: id, biometricOnly: (dict["biometricOnly"] as? Bool) ?? false, reason: reason)
+
+        case "biometryInfo":
+            guard let id = safeRequestId(dict["requestId"]) else { return nil }
+            return .biometryInfo(requestId: id)
 
         case "shareImage":
             // Only an inline PNG/JPEG data URL — never a remote URL the

@@ -7,6 +7,7 @@ import type { ExercisePRDetails } from '../db/workoutStore'
 import { formatFullDate } from '../data/config'
 import SubNav from '../components/WorkoutsSubNav'
 import CheckInsSection from './ProgressCheckIns'
+import { PhotoLockButton, PhotoLockGate } from '../components/PhotoLock'
 import './WorkoutProgressPage.css'
 
 function MiniBar({ pct, color = 'var(--accent)' }: { pct: number; color?: string }) {
@@ -224,8 +225,11 @@ export default function WorkoutProgressPage() {
       <SubNav />
 
       <header className="page-header">
-        <div>
-          <h1 className="page-title">Progress</h1>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="wpr-title-row">
+            <h1 className="page-title">Progress</h1>
+            {mode === 'checkins' && <PhotoLockButton />}
+          </div>
           <p className="page-subtitle">
             {mode === 'checkins' ? 'Photo check-ins, tagged by pose and date' : 'Your 1-rep max estimates & overload suggestions'}
           </p>
@@ -241,7 +245,7 @@ export default function WorkoutProgressPage() {
         </button>
       </div>
 
-      {mode === 'checkins' ? <CheckInsSection /> : <PrTrackingSection />}
+      {mode === 'checkins' ? <PhotoLockGate><CheckInsSection /></PhotoLockGate> : <PrTrackingSection />}
     </div>
   )
 }
