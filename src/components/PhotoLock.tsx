@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Lock, LockOpen, ScanFace, Delete, X, ShieldCheck, KeyRound, Trash2 } from 'lucide-react'
 import {
   getLockConfig, setPasscode, setFaceId, removePasscode, checkPasscode,
-  isUnlocked, setUnlocked, subscribe, type PhotoLockConfig,
+  isUnlocked, setUnlocked, subscribe, scheduleRelock, cancelRelock, type PhotoLockConfig,
 } from '../lib/photoLock'
 import { biometryInfo, authenticate, hasNativeBridge } from '../lib/nativeBridge'
 import './PhotoLock.css'
@@ -154,7 +154,7 @@ function ManageSheet({ config, onClose, onChange }: { config: PhotoLockConfig; o
           <Trash2 size={18} /><span>Remove Passcode</span>
         </button>
       </div>
-      <p className="pl-note"><ShieldCheck size={13} /> Stored only on this device. No limit on tries.</p>
+      <p className="pl-note"><ShieldCheck size={13} /> Keep Your Progress Photos Locked</p>
     </Sheet>
   )
 }
@@ -187,6 +187,9 @@ export function PhotoLockGate({ children }: { children: React.ReactNode }) {
   const [code, setCode] = useState('')
   const [error, setError] = useState(false)
   const [tried, setTried] = useState(false)
+
+  // Away from the photos for 30 s → locked when you come back.
+  useEffect(() => { cancelRelock(); return () => scheduleRelock() }, [])
 
   const tryBiometric = useCallback(async () => {
     if (await authenticate('Unlock your progress photos', true)) setUnlocked(true)

@@ -44,3 +44,14 @@ export function subscribe(fn: () => void) { listeners.add(fn); return () => { li
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.hidden && unlocked) { unlocked = false; emit() } })
 }
+
+// Leaving the photos (another tab/page) starts a 30 s grace period; coming
+// back in time cancels it. Backgrounding the app or locking the phone
+// locks immediately (visibilitychange above).
+export const RELOCK_AFTER_MS = 30_000
+let relockTimer: ReturnType<typeof setTimeout> | undefined
+export function scheduleRelock(ms = RELOCK_AFTER_MS) {
+  clearTimeout(relockTimer)
+  relockTimer = setTimeout(() => { if (unlocked) { unlocked = false; emit() } }, ms)
+}
+export function cancelRelock() { clearTimeout(relockTimer) }
