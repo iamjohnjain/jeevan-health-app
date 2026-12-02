@@ -288,6 +288,8 @@
   gap: 6px;
   background: var(--gradient-brand);
   border-color: transparent;
+  background-origin: border-box;
+  border: none;
   color: #fff;
 }
 .lightbox-edit-save:disabled,

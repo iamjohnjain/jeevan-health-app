@@ -1,4 +1,5 @@
-import { CalendarCheck, ChevronRight, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { CalendarCheck, ChevronRight } from 'lucide-react'
 import type { WeeklyReview } from '../db/index'
 import './WeeklyWrapBanner.css'
 
@@ -22,18 +23,36 @@ export default function WeeklyWrapBanner({ review, onOpen, onDismiss }: {
   onOpen: () => void
   onDismiss: () => void
 }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const start = useRef<number | null>(null)
+  const [dy, setDy] = useState(0)
+  const [leaving, setLeaving] = useState(false)
+  const dismiss = () => { setLeaving(true); setTimeout(onDismiss, 180) }
+
+  // Any tap elsewhere (a tab, a button, another pop-up) closes it.
+  // Click, not pointerdown, so scrolling the page doesn't.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) dismiss() }
+    const t = setTimeout(() => document.addEventListener('click', onClick, true), 0)
+    return () => { clearTimeout(t); document.removeEventListener('click', onClick, true) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   return (
-    <div className="wwb-banner" role="button" tabIndex={0} onClick={onOpen}
-      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onOpen() }}>
+    <div ref={ref} className={`wwb-banner ${leaving ? 'wwb-banner--leaving' : ''}`} role="button" tabIndex={0}
+      aria-description="Swipe down to dismiss"
+      style={dy ? { translate: `0 ${dy}px`, opacity: Math.max(0.3, 1 - dy / 140), transition: 'none' } : undefined}
+      onClick={() => { if (!dy) onOpen() }}
+      onTouchStart={e => { start.current = e.touches[0].clientY }}
+      onTouchMove={e => { if (start.current != null) setDy(Math.max(0, e.touches[0].clientY - start.current)) }}
+      onTouchEnd={() => { start.current = null; if (dy > 50) dismiss(); else setTimeout(() => setDy(0), 0) }}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onOpen(); if (e.key === 'Escape') dismiss() }}>
       <span className="wwb-icon" aria-hidden="true"><CalendarCheck size={18} strokeWidth={2.2} /></span>
       <span className="wwb-copy">
         <span className="wwb-text">Review Weekly Wrap</span>
         <span className="wwb-sub">{teaser(review)}</span>
       </span>
       <ChevronRight size={18} className="wwb-chevron" aria-hidden="true" />
-      <button className="wwb-close" aria-label="Dismiss" onClick={e => { e.stopPropagation(); onDismiss() }}>
-        <X size={12} strokeWidth={2.5} />
-      </button>
     </div>
   )
 }

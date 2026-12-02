@@ -85,3 +85,7 @@
 @media (prefers-reduced-motion: reduce) {
   .wwb-banner { animation: none; }
 }
+
+/* Swipe down / tap away to dismiss (no × button). */
+.wwb-banner { touch-action: none; transition: translate 0.18s ease, opacity 0.18s ease; }
+.wwb-banner--leaving { translate: 0 140%; opacity: 0; pointer-events: none; }
