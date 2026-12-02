@@ -1,6 +1,7 @@
+import PlateSmile from '../components/icons/PlateSmile'
 import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { Dumbbell, LayoutDashboard, Apple, Sparkles } from 'lucide-react'
+import { Dumbbell, LayoutDashboard, Sparkles } from 'lucide-react'
 import './BottomNav.css'
 
 // Detect native iOS companion app (used by other features, not navigation suppression).
@@ -33,7 +34,7 @@ export function triggerSilentHealthSync() {
 const TABS = [
   { path: '/workouts',  label: 'Workout', icon: Dumbbell },
   { path: '/',          label: 'Today',   icon: LayoutDashboard, end: true },
-  { path: '/nutrition', label: 'Meals',   icon: Apple },
+  { path: '/nutrition', label: 'Meals',   icon: PlateSmile },
   { path: '/ai-coach',  label: 'Coach',   icon: Sparkles },
 ]
 

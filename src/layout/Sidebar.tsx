@@ -1,7 +1,8 @@
+import PlateSmile from '../components/icons/PlateSmile'
 import { NavLink } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import {
-  LayoutDashboard, Zap, Apple, Dumbbell,
+  LayoutDashboard, Zap, Dumbbell,
   Target, TrendingUp, UserCircle, Settings, Clock, Sparkles,
 } from 'lucide-react'
 import SyncStatusPill from '../components/SyncStatus'
@@ -18,7 +19,7 @@ const MAIN_NAV: NavItem[] = [
   { path: '/ai-coach',  label: 'Coach',     icon: Sparkles },
   { path: '/timeline',  label: 'Timeline',  icon: Clock },
   { path: '/recovery',  label: 'Recovery',  icon: Zap },
-  { path: '/nutrition', label: 'Meals',     icon: Apple },
+  { path: '/nutrition', label: 'Meals',     icon: PlateSmile },
   { path: '/workouts',  label: 'Workouts',  icon: Dumbbell },
   { path: '/goals',     label: 'Goals',     icon: Target },
   { path: '/progress',  label: 'Progress',  icon: TrendingUp },
