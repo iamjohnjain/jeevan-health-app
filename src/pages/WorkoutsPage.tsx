@@ -50,6 +50,7 @@ import DatePickerCalendar from '../components/DatePickerCalendar'
 import WorkoutsSubNav from '../components/WorkoutsSubNav'
 import WheelPicker from '../components/WheelPicker'
 import './WorkoutsPage.css'
+import '../components/PhotoLock.css'
 
 function todayStr() { return localDateStr() }
 
@@ -1100,10 +1101,13 @@ export default function WorkoutsPage() {
         <>
           <header className="page-header wk-today-header" style={{ marginTop: '8px' }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <button className="page-title-datepicker" onClick={() => setShowDatePicker(true)}>
                   <h1 className="page-title">{isToday ? 'Today' : weekdayLabel}</h1>
-                  <CalendarDays size={18} className="page-title-cal-icon" />
+                </button>
+                <button type="button" className="pl-header-btn pl-header-btn--set" aria-label="Pick a date"
+                  onClick={() => setShowDatePicker(true)}>
+                  <CalendarDays size={18} />
                 </button>
               </div>
               <p className="page-subtitle">{monthDayLabel}</p>
