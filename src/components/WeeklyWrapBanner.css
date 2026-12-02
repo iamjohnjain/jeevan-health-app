@@ -21,7 +21,7 @@
   cursor: pointer;
   width: calc(100% - 48px);
   max-width: 380px;
-  animation: wwb-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: wwb-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 }
 .wwb-banner:active { transform: translateX(-50%) scale(0.98); }
 
@@ -87,5 +87,4 @@
 }
 
 /* Swipe down / tap away to dismiss (no × button). */
-.wwb-banner { touch-action: none; transition: translate 0.18s ease, opacity 0.18s ease; }
-.wwb-banner--leaving { translate: 0 140%; opacity: 0; pointer-events: none; }
+.wwb-banner { touch-action: none; will-change: translate, opacity; }

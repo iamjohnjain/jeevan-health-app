@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { CalendarCheck, ChevronRight } from 'lucide-react'
 import type { WeeklyReview } from '../db/index'
 import './WeeklyWrapBanner.css'
@@ -24,10 +24,24 @@ export default function WeeklyWrapBanner({ review, onOpen, onDismiss }: {
   onDismiss: () => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const start = useRef<number | null>(null)
-  const [dy, setDy] = useState(0)
-  const [leaving, setLeaving] = useState(false)
-  const dismiss = () => { setLeaving(true); setTimeout(onDismiss, 180) }
+  // The drag writes straight to the element (no React re-render per frame),
+  // so the banner tracks the finger 1:1.
+  const drag = useRef({ y0: 0, dy: 0, t: 0, v: 0, active: false, moved: false })
+  const closed = useRef(false)
+
+  const set = (dy: number, animate: boolean) => {
+    const el = ref.current; if (!el) return
+    el.style.transition = animate ? 'translate 0.22s cubic-bezier(.2,.8,.2,1), opacity 0.22s ease' : 'none'
+    el.style.translate = `0 ${dy}px`
+    el.style.opacity = String(Math.max(0, 1 - dy / 160))
+  }
+  const dismiss = () => {
+    if (closed.current) return
+    closed.current = true
+    const el = ref.current
+    if (el) { el.style.pointerEvents = 'none'; set((el.offsetHeight || 80) + 120, true) }
+    setTimeout(onDismiss, 220)
+  }
 
   // Any tap elsewhere (a tab, a button, another pop-up) closes it.
   // Click, not pointerdown, so scrolling the page doesn't.
@@ -39,13 +53,27 @@ export default function WeeklyWrapBanner({ review, onOpen, onDismiss }: {
   }, [])
 
   return (
-    <div ref={ref} className={`wwb-banner ${leaving ? 'wwb-banner--leaving' : ''}`} role="button" tabIndex={0}
+    <div ref={ref} className="wwb-banner" role="button" tabIndex={0}
       aria-description="Swipe down to dismiss"
-      style={dy ? { translate: `0 ${dy}px`, opacity: Math.max(0.3, 1 - dy / 140), transition: 'none' } : undefined}
-      onClick={() => { if (!dy) onOpen() }}
-      onTouchStart={e => { start.current = e.touches[0].clientY }}
-      onTouchMove={e => { if (start.current != null) setDy(Math.max(0, e.touches[0].clientY - start.current)) }}
-      onTouchEnd={() => { start.current = null; if (dy > 50) dismiss(); else setTimeout(() => setDy(0), 0) }}
+      onClick={() => { if (!drag.current.moved) onOpen() }}
+      onTouchStart={e => { drag.current = { y0: e.touches[0].clientY, dy: 0, t: e.timeStamp, v: 0, active: true, moved: false } }}
+      onTouchMove={e => {
+        const d = drag.current; if (!d.active) return
+        const raw = e.touches[0].clientY - d.y0
+        // Down follows the finger; up resists.
+        const dy = raw >= 0 ? raw : raw / 4
+        const dt = Math.max(1, e.timeStamp - d.t)
+        d.v = (dy - d.dy) / dt; d.dy = dy; d.t = e.timeStamp
+        if (Math.abs(raw) > 4) d.moved = true
+        set(dy, false)
+      }}
+      onTouchEnd={() => {
+        const d = drag.current; d.active = false
+        if (d.dy > 50 || d.v > 0.5) dismiss()
+        else set(0, true)
+        setTimeout(() => { d.moved = false }, 0)
+      }}
+      onTouchCancel={() => { drag.current.active = false; set(0, true) }}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onOpen(); if (e.key === 'Escape') dismiss() }}>
       <span className="wwb-icon" aria-hidden="true"><CalendarCheck size={18} strokeWidth={2.2} /></span>
       <span className="wwb-copy">
