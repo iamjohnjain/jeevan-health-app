@@ -579,8 +579,8 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
               {visibleIds.map(id => {
                 const Icon = id === 'weight' ? Scale : id === 'calories' ? Flame : Footprints
                 const text = id === 'weight' ? 'Weight'
-                  : id === 'calories' ? `${calLeft.toLocaleString()} cal left`
-                  : stepsToday != null ? `${Math.round(stepsToday).toLocaleString()} / ${stepGoal.toLocaleString()} steps` : 'Steps'
+                  : id === 'calories' ? `${calLeft.toLocaleString()} Cal Left`
+                  : `${stepsToday != null ? Math.round(stepsToday).toLocaleString() : 0} Steps`
                 return (
                   <span key={id}><i className="goal-ring-key" style={{ background: schemeCss(ringCfg.schemes[id]) }}><Icon size={11} /></i> {text}</span>
                 )

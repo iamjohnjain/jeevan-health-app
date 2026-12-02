@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { normalizeRingConfig, ringGeometry, DEFAULT_RING_CONFIG } from './ringConfig'
 
 describe('ring config', () => {
-  it('defaults to weight, calories, steps', () => { expect(normalizeRingConfig(null)).toEqual(DEFAULT_RING_CONFIG) })
+  it('defaults to weight, steps, calories', () => { expect(normalizeRingConfig(null)).toEqual(DEFAULT_RING_CONFIG) })
   it('adds rings missing from an older saved order', () => {
-    expect(normalizeRingConfig({ order: ['steps', 'weight'] }).order).toEqual(['steps', 'weight', 'calories'])
+    expect(normalizeRingConfig({ order: ['calories', 'weight'] }).order).toEqual(['calories', 'weight', 'steps'])
   })
   it('never hides every ring and drops unknown schemes', () => {
     const c = normalizeRingConfig({ hidden: ['weight', 'calories', 'steps'], schemes: { weight: 'nope' as never, calories: 'ocean', steps: 'rose' } })

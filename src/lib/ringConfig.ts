@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react'
 import { getSetting, setSetting } from '../db/index'
 
 export type RingId = 'weight' | 'calories' | 'steps'
-export const RING_IDS: RingId[] = ['weight', 'calories', 'steps']
+export const RING_IDS: RingId[] = ['weight', 'steps', 'calories']
 export const RING_LABEL: Record<RingId, string> = { weight: 'Weight', calories: 'Calories', steps: 'Steps' }
 
 export const SCHEMES = {
@@ -28,7 +28,7 @@ export interface RingConfig {
 }
 
 export const DEFAULT_RING_CONFIG: RingConfig = {
-  order: ['weight', 'calories', 'steps'],
+  order: ['weight', 'steps', 'calories'],
   hidden: [],
   schemes: { weight: 'sunrise', calories: 'jeevan', steps: 'twilight' },
 }
