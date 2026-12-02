@@ -37,6 +37,7 @@ import WeightGoalEditor from '../components/WeightGoalEditor'
 // logStore removed — water logging retired
 import MetabolismCard from '../components/MetabolismCard'
 import { convertAmount, servingGramsFor } from '../lib/foodUnits'
+import { useRingConfig, SCHEMES } from '../lib/ringConfig'
 import { findMemoryMatch, rememberMeal, imageSignature, type FoodMemory } from '../lib/foodMemory'
 import { milestoneToCelebrate, milestoneMessage } from '../lib/streaks'
 import { getSetting, setSetting } from '../db/index'
@@ -1386,6 +1387,7 @@ function GoalEditModal({ goals, onSave, onClose }: {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function NutritionPage() {
+  const ringCfg = useRingConfig()
   const [searchParams, setSearchParams] = useSearchParams()
   const { mealIds, activeMealLabels, goals, loaded, updateGoals } = useNutritionSettings()
   // Settings → Daily Targets → "Adjust Targets" links here with ?goals=1.
@@ -1552,10 +1554,11 @@ export default function NutritionPage() {
         <div className={`calorie-ring-wrap ${calRingGlowing ? 'calorie-ring-wrap--glow' : ''}`}>
           <svg className="calorie-ring" viewBox="0 0 100 100">
             <defs>
+              {/* Same colours as the Calories ring on Today (Edit Rings). */}
               <linearGradient id="cal-ring-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#FB8A4C" />
-                <stop offset="50%" stopColor="#A66BF5" />
-                <stop offset="100%" stopColor="#5B7FFF" />
+                <stop offset="0%" stopColor={SCHEMES[ringCfg.schemes.calories].stops[0]} />
+                <stop offset="50%" stopColor={SCHEMES[ringCfg.schemes.calories].stops[1]} />
+                <stop offset="100%" stopColor={SCHEMES[ringCfg.schemes.calories].stops[2]} />
               </linearGradient>
             </defs>
             <circle cx="50" cy="50" r="42" fill="none" stroke="var(--bg-tertiary)" strokeWidth="10" />

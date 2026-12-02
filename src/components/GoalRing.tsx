@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence } from 'motion/react'
-import { X, CheckCircle2, RefreshCw, Scale, Footprints, ChevronLeft, Minus, Plus } from 'lucide-react'
+import { X, CheckCircle2, RefreshCw, Scale, Footprints, ChevronLeft, Minus, Plus, Flame, ChevronUp, ChevronDown, Eye, EyeOff, Palette } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { kgToLbs, localDateStr } from '../data/config'
 import { useUnits } from '../hooks/useUnits'
@@ -10,6 +10,8 @@ import { getSetting, setSetting } from '../db'
 import { calcNutrition } from '../lib/nutritionMath'
 import { DEFAULT_GOALS } from '../hooks/useNutritionSettings'
 import { getMetabolismState } from '../db/metabolismStore'
+import { getDailyTotals } from '../db/nutritionStore'
+import { useRingConfig, saveRingConfig, ringGeometry, schemeCss, SCHEMES, SCHEME_IDS, RING_IDS, RING_LABEL, type RingId } from '../lib/ringConfig'
 import { targetCalories } from '../lib/metabolism'
 import { minSafeCalories } from '../lib/nutritionMath'
 import type { ProfileData, NutritionGoals } from '../db'
@@ -209,6 +211,16 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
   }
 
   const [measuredTdee, setMeasuredTdee] = useState<number | null>(null)
+  const ringCfg = useRingConfig()
+  const [caloriesIn, setCaloriesIn] = useState(0)
+  const [editingRings, setEditingRings] = useState(false)
+  useEffect(() => {
+    const day = snapshot.date || localDateStr()
+    const load = () => { getDailyTotals(day).then(t => setCaloriesIn(t.calories)).catch(() => {}) }
+    load()
+    window.addEventListener('nutrition-updated', load)
+    return () => window.removeEventListener('nutrition-updated', load)
+  }, [snapshot.date])
   useEffect(() => {
     // Re-read whenever goals/profile change — e.g. finishing the metabolism
     // check-in rewrites the calorie target and measured burn.
@@ -232,7 +244,7 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
     return () => clearTimeout(t)
   }, [typeIdx])
   useEffect(() => {
-    if (!showDetail) { setEditingGoal(false); setEditingSteps(false) }
+    if (!showDetail) { setEditingGoal(false); setEditingSteps(false); setEditingRings(false) }
   }, [showDetail])
   // Locks background page scroll while this modal is open. `document.body`
   // was the wrong lock target — this app's `.app-shell` is `overflow:
@@ -429,30 +441,32 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
     openDetail()
   }
 
-  const R = 88
-  const C = 2 * Math.PI * R
-  // A real, logged value at 0% progress reads as "nothing is happening yet,"
-  // not "just getting started" — floor the drawn arc (never the displayed
-  // percentage text) at a small sliver whenever there's an actual value to
-  // show, so the ring itself always looks like progress is underway.
   // Only when there's a goal to measure against — with no start/goal the
-  // sliver is just a glowing blob that means nothing.
+  // weight arc would be a glowing blob that means nothing.
   const hasGoal = goalVal != null && startVal != null
-  // Head start: the drawn arc starts a third full and real progress fills the
-  // rest, so the gradient is always visible and a fresh day/goal never looks
-  // like zero. The % TEXT always shows true progress.
+  // Head start: the drawn arc starts 30% full and real progress fills the
+  // rest, so every gradient is visible and a fresh day never looks like
+  // zero. The % TEXT always shows true progress.
   const HEAD_START = 30
   const headStart = (p: number) => HEAD_START + p * (100 - HEAD_START) / 100
-  const displayPct = hasGoal ? headStart(pct) : 0
-  const strokeOffset = C - (displayPct / 100) * C
 
-  // Inner (steps) ring geometry + arc-end icon positions
-  // Inner ring sits flush inside the outer one (outer 14px band spans
-  // r 81–95; inner 13px band spans r 67.5–80.5), split by a hairline.
-  const R2 = 74
-  const C2 = 2 * Math.PI * R2
-  const stepsDisplayPct = headStart(stepsPct)
-  const stepsOffset = C2 - (stepsDisplayPct / 100) * C2
+  // Calories (same numbers as the Meals ring)
+  const calGoal = nutritionGoals.calories ?? 0
+  const calPct = calGoal > 0 ? clamp(caloriesIn / calGoal * 100) : 0
+  const calLeft = Math.max(0, Math.round(calGoal - caloriesIn))
+
+  const ringPctFor: Record<RingId, number> = {
+    weight: hasGoal ? headStart(pct) : 0,
+    calories: headStart(calPct),
+    steps: headStart(stepsPct),
+  }
+  const visibleIds = ringCfg.order.filter(id => !ringCfg.hidden.includes(id))
+  const geo = ringGeometry(visibleIds.length)
+  const rings = visibleIds.map((id, i) => ({ id, ...geo[i], drawPct: ringPctFor[id] }))
+  const centerId: RingId = visibleIds[0] ?? 'weight'
+  const secOrder = (id: RingId) => ringCfg.order.indexOf(id)
+  const editingAny = editingGoal || editingSteps || editingRings
+  const closeEditors = () => { setEditingGoal(false); setEditingSteps(false); setEditingRings(false) }
 
   const changeColor = change != null
     ? (cfg.higherIsBetter ? (change > 0 ? 'var(--green)' : 'var(--accent)') : (change < 0 ? 'var(--green)' : 'var(--accent)'))
@@ -481,44 +495,59 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                 {/* Shared across every goal type — the same brand gradient as
                     the Start/Share buttons, instead of a different flat hue
                     per metric (blue for weight, green for steps, etc.). */}
-                {/* Outer (weight) = warm half of the brand gradient,
-                    inner (steps) = cool half — together they read as the
-                    full app gradient. */}
-                <linearGradient id="gr-ring-warm" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#FB8A4C" />
-                  <stop offset="55%" stopColor="#E97AA6" />
-                  <stop offset="100%" stopColor="#C774E8" />
-                </linearGradient>
-                <linearGradient id="gr-ring-cool" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#A66BF5" />
-                  <stop offset="55%" stopColor="#7F74FB" />
-                  <stop offset="100%" stopColor="#5B7FFF" />
-                </linearGradient>
+                {/* One gradient per ring, from the user's chosen scheme. */}
+                {RING_IDS.map(id => (
+                  <linearGradient key={id} id={`gr-ring-${id}`} x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor={SCHEMES[ringCfg.schemes[id]].stops[0]} />
+                    <stop offset="55%" stopColor={SCHEMES[ringCfg.schemes[id]].stops[1]} />
+                    <stop offset="100%" stopColor={SCHEMES[ringCfg.schemes[id]].stops[2]} />
+                  </linearGradient>
+                ))}
               </defs>
-              {/* Track */}
-              <circle cx="104" cy="104" r={R} fill="none"
-                style={{ stroke: 'var(--ring-track)' }} strokeWidth="14" />
-              {/* Progress arc */}
-              <circle cx="104" cy="104" r={R} fill="none"
-                stroke="url(#gr-ring-warm)" strokeWidth="14" strokeLinecap="round"
-                strokeDasharray={`${C} ${C}`}
-                strokeDashoffset={animated ? strokeOffset : C}
-                transform="rotate(-90 104 104)"
-                style={{ transition: 'stroke-dashoffset 1.3s cubic-bezier(0.4,0,0.2,1)' }}
-              />
-              {/* Inner ring: today's steps */}
-              <circle cx="104" cy="104" r={R2} fill="none" style={{ stroke: 'var(--ring-track)' }} strokeWidth="13" />
-              <circle cx="104" cy="104" r={R2} fill="none"
-                stroke="url(#gr-ring-cool)" strokeWidth="13" strokeLinecap="round"
-                strokeDasharray={`${C2} ${C2}`}
-                strokeDashoffset={animated ? stepsOffset : C2}
-                transform="rotate(-90 104 104)"
-                style={{ transition: 'stroke-dashoffset 1.3s cubic-bezier(0.4,0,0.2,1) .15s' }}
-              />
-              {/* Hairline between the two bands */}
-              <circle cx="104" cy="104" r="80.75" fill="none" style={{ stroke: 'var(--bg-card)' }} strokeWidth="1" opacity="0.9" />
-              {/* Center: value */}
-              {hasData ? (
+              {rings.map((ring, i) => {
+                const circ = 2 * Math.PI * ring.r
+                const off = circ - (ring.drawPct / 100) * circ
+                return (
+                  <g key={ring.id}>
+                    <circle cx="104" cy="104" r={ring.r} fill="none" style={{ stroke: 'var(--ring-track)' }} strokeWidth={ring.stroke} />
+                    <circle cx="104" cy="104" r={ring.r} fill="none"
+                      stroke={`url(#gr-ring-${ring.id})`} strokeWidth={ring.stroke} strokeLinecap="round"
+                      strokeDasharray={`${circ} ${circ}`}
+                      strokeDashoffset={animated ? off : circ}
+                      transform="rotate(-90 104 104)"
+                      style={{ transition: `stroke-dashoffset 1.3s cubic-bezier(0.4,0,0.2,1) ${i * 0.12}s` }} />
+                  </g>
+                )
+              })}
+              {/* Hairlines between bands */}
+              {rings.slice(1).map((ring, i) => (
+                <circle key={`hl-${ring.id}`} cx="104" cy="104" r={(rings[i].r - rings[i].stroke / 2 + ring.r + ring.stroke / 2) / 2}
+                  fill="none" style={{ stroke: 'var(--bg-card)' }} strokeWidth="1" opacity="0.9" />
+              ))}
+              {/* Center: the outermost ring's number */}
+              {centerId === 'calories' ? (
+                <>
+                  <text x="104" y="94" textAnchor="middle" dominantBaseline="middle" fontSize="30" fontWeight="700"
+                    fontFamily="-apple-system,'SF Pro Display',sans-serif" style={{ fill: 'var(--text-primary)', letterSpacing: '-1px' }}>
+                    {calLeft.toLocaleString()}
+                  </text>
+                  <text x="104" y="117" textAnchor="middle" style={{ fill: 'var(--text-secondary)' }} fontSize="12" fontFamily="-apple-system,sans-serif">cal left</text>
+                  <text x="104" y="131" textAnchor="middle" style={{ fill: 'var(--text-tertiary)' }} fontSize="10" fontFamily="-apple-system,sans-serif">
+                    {Math.round(caloriesIn).toLocaleString()} of {calGoal.toLocaleString()} eaten
+                  </text>
+                </>
+              ) : centerId === 'steps' ? (
+                <>
+                  <text x="104" y="94" textAnchor="middle" dominantBaseline="middle" fontSize="30" fontWeight="700"
+                    fontFamily="-apple-system,'SF Pro Display',sans-serif" style={{ fill: 'var(--text-primary)', letterSpacing: '-1px' }}>
+                    {stepsToday != null ? Math.round(stepsToday).toLocaleString() : '—'}
+                  </text>
+                  <text x="104" y="117" textAnchor="middle" style={{ fill: 'var(--text-secondary)' }} fontSize="12" fontFamily="-apple-system,sans-serif">steps</text>
+                  <text x="104" y="131" textAnchor="middle" style={{ fill: 'var(--text-tertiary)' }} fontSize="10" fontFamily="-apple-system,sans-serif">
+                    {Math.round(stepsPct)}% of {stepGoal.toLocaleString()}
+                  </text>
+                </>
+              ) : hasData ? (
                 <>
                   <text x="104" y="94" textAnchor="middle" dominantBaseline="middle"
                     fontSize="30" fontWeight="700"
@@ -547,8 +576,15 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
             </svg>
 
             <div className="goal-ring-legend">
-              <span><i className="goal-ring-key goal-ring-key--warm"><Scale size={11} /></i> Weight</span>
-              <span><i className="goal-ring-key goal-ring-key--cool"><Footprints size={11} /></i> {stepsToday != null ? `${Math.round(stepsToday).toLocaleString()} / ${stepGoal.toLocaleString()} steps` : 'Steps'}</span>
+              {visibleIds.map(id => {
+                const Icon = id === 'weight' ? Scale : id === 'calories' ? Flame : Footprints
+                const text = id === 'weight' ? 'Weight'
+                  : id === 'calories' ? `${calLeft.toLocaleString()} cal left`
+                  : stepsToday != null ? `${Math.round(stepsToday).toLocaleString()} / ${stepGoal.toLocaleString()} steps` : 'Steps'
+                return (
+                  <span key={id}><i className="goal-ring-key" style={{ background: schemeCss(ringCfg.schemes[id]) }}><Icon size={11} /></i> {text}</span>
+                )
+              })}
             </div>
 
             {neverWeighed && (
@@ -619,7 +655,7 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
             // producing exactly the repeated "sync pops up" loop this is
             // meant to prevent.
             if (overlayDidSwipe.current) { overlayDidSwipe.current = false; return }
-            if (editingGoal || editingSteps) { setEditingGoal(false); setEditingSteps(false); return }
+            if (editingAny) { closeEditors(); return }
             setShowDetail(false)
           }}
         >
@@ -631,15 +667,15 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                 wrapper; the outer shell only clips. */}
             <div className="goal-ring-modal-scroll">
             <div className="goal-ring-modal-header">
-              {editingGoal || editingSteps ? (
-                <button className="goal-ring-modal-back" onClick={() => { setEditingGoal(false); setEditingSteps(false) }}>
+              {editingAny ? (
+                <button className="goal-ring-modal-back" onClick={closeEditors}>
                   <ChevronLeft size={18} /> My Goals
                 </button>
               ) : (
                 <span className="goal-ring-modal-title">My Goals</span>
               )}
-              <button className="goal-ring-modal-close" aria-label={editingGoal || editingSteps ? 'Back to My Goals' : 'Close'}
-                onClick={() => { if (editingGoal || editingSteps) { setEditingGoal(false); setEditingSteps(false) } else setShowDetail(false) }}>
+              <button className="goal-ring-modal-close" aria-label={editingAny ? 'Back to My Goals' : 'Close'}
+                onClick={() => { if (editingAny) closeEditors(); else setShowDetail(false) }}>
                 <X size={20} />
               </button>
             </div>
@@ -649,10 +685,10 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                   the editor is about to change, and stacking everything at
                   once was exactly why opening "Edit Goal" previously meant
                   scrolling to reach the bottom of the form. */}
-              {!(goalType === 'weight' && editingGoal) && !editingSteps && (
-                <>
+              {!editingAny && (
+                <div className="gr-sec" data-first={secOrder('weight') === 0 || undefined} style={{ order: secOrder('weight') }}>
                   <div className="goal-ring-steps-head">
-                    <span className="goal-ring-steps-icon goal-ring-key--warm"><Scale size={16} /></span>
+                    <span className="goal-ring-steps-icon" style={{ background: schemeCss(ringCfg.schemes.weight) }}><Scale size={16} /></span>
                     <span className="goal-ring-steps-title">Weight Goal</span>
                   </div>
                   <div className="goal-ring-modal-pct">
@@ -682,7 +718,7 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                       Set your baseline below to track progress from your starting point.
                     </p>
                   )}
-                </>
+                </div>
               )}
 
               {goalType === 'bodyFat' && latestBodyFat && (
@@ -709,8 +745,8 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                      silent for 'no-data'/'no-target' — nothing useful to say
                      yet, and an empty state would just be more text to scan
                      past. ── */}
-              {goalType === 'weight' && !editingGoal && !editingSteps && (showPace || calorieTarget != null) && (
-                <div className="goal-ring-progress-card">
+              {goalType === 'weight' && !editingAny && (showPace || calorieTarget != null) && (
+                <div className="goal-ring-progress-card" style={{ order: secOrder('weight') }}>
                   {showPace && pace && (
                     <div className={`goal-ring-pace goal-ring-pace--${pace.status}`}>
                       {pace.status === 'reached' && (
@@ -780,7 +816,7 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
               {editingSteps && (
                 <div className="goal-ring-steps-editor">
                   <div className="goal-ring-steps-head">
-                    <span className="goal-ring-steps-icon goal-ring-key--cool"><Footprints size={16} /></span>
+                    <span className="goal-ring-steps-icon" style={{ background: schemeCss(ringCfg.schemes.steps) }}><Footprints size={16} /></span>
                     <span className="goal-ring-steps-title">Daily Step Goal</span>
                   </div>
                   <div className="gr-stepper">
@@ -807,14 +843,78 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                 </div>
               )}
 
-              {!editingGoal && !editingSteps && (
-                <div className="goal-ring-steps-block">
+              {!editingAny && (
+                <div className="goal-ring-steps-block gr-sec" data-first={secOrder('calories') === 0 || undefined} style={{ order: secOrder('calories') }}>
                   <div className="goal-ring-steps-head">
-                    <span className="goal-ring-steps-icon goal-ring-key--cool"><Footprints size={16} /></span>
+                    <span className="goal-ring-steps-icon" style={{ background: schemeCss(ringCfg.schemes.calories) }}><Flame size={16} /></span>
+                    <span className="goal-ring-steps-title">Calories</span>
+                    <span className="goal-ring-steps-pct">{Math.round(calPct)}%</span>
+                  </div>
+                  <div className="goal-ring-steps-bar"><span style={{ width: `${calPct}%`, background: schemeCss(ringCfg.schemes.calories, 90) }} /></div>
+                  <div className="goal-ring-modal-rows">
+                    {([
+                      ['Eaten', `${Math.round(caloriesIn).toLocaleString()} cal`],
+                      ['Goal', `${calGoal.toLocaleString()} cal`],
+                      ['Remaining', caloriesIn >= calGoal ? `${Math.round(caloriesIn - calGoal).toLocaleString()} cal over` : `${calLeft.toLocaleString()} cal left`],
+                    ] as [string, string][]).map(([l, v]) => (
+                      <div key={l} className="goal-ring-modal-row">
+                        <span className="goal-ring-modal-row-label">{l}</span>
+                        <span className="goal-ring-modal-row-val">{v}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {editingRings && (
+                <div className="gr-rings-editor">
+                  <p className="goal-ring-modal-setup-hint">Outer ring first. The order here is also the order of your goals.</p>
+                  {ringCfg.order.map((id, i) => {
+                    const hidden = ringCfg.hidden.includes(id)
+                    const Icon = id === 'weight' ? Scale : id === 'calories' ? Flame : Footprints
+                    const move = (d: number) => {
+                      const o = [...ringCfg.order]; const j = i + d
+                      if (j < 0 || j >= o.length) return
+                      ;[o[i], o[j]] = [o[j], o[i]]
+                      void saveRingConfig({ ...ringCfg, order: o })
+                    }
+                    const visibleCount = ringCfg.order.length - ringCfg.hidden.length
+                    return (
+                      <div key={id} className={`gr-ring-row ${hidden ? 'gr-ring-row--hidden' : ''}`}>
+                        <div className="gr-ring-row-top">
+                          <span className="goal-ring-steps-icon" style={{ background: schemeCss(ringCfg.schemes[id]) }}><Icon size={16} /></span>
+                          <span className="gr-ring-row-name">{RING_LABEL[id]}</span>
+                          <button type="button" className="gr-ring-icon-btn" aria-label={`Move ${RING_LABEL[id]} out`} disabled={i === 0} onClick={() => move(-1)}><ChevronUp size={18} /></button>
+                          <button type="button" className="gr-ring-icon-btn" aria-label={`Move ${RING_LABEL[id]} in`} disabled={i === ringCfg.order.length - 1} onClick={() => move(1)}><ChevronDown size={18} /></button>
+                          <button type="button" className="gr-ring-icon-btn" aria-label={hidden ? `Show ${RING_LABEL[id]}` : `Hide ${RING_LABEL[id]}`}
+                            disabled={!hidden && visibleCount <= 1}
+                            onClick={() => void saveRingConfig({ ...ringCfg, hidden: hidden ? ringCfg.hidden.filter(h => h !== id) : [...ringCfg.hidden, id] })}>
+                            {hidden ? <EyeOff size={18} /> : <Eye size={18} />}
+                          </button>
+                        </div>
+                        <div className="gr-swatches" role="radiogroup" aria-label={`${RING_LABEL[id]} colours`}>
+                          {SCHEME_IDS.map(sid => (
+                            <button key={sid} type="button" role="radio" aria-checked={ringCfg.schemes[id] === sid} aria-label={SCHEMES[sid].name}
+                              className={`gr-swatch ${ringCfg.schemes[id] === sid ? 'gr-swatch--on' : ''}`}
+                              style={{ background: schemeCss(sid) }}
+                              onClick={() => void saveRingConfig({ ...ringCfg, schemes: { ...ringCfg.schemes, [id]: sid } })} />
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
+                  <p className="gr-rings-note">The Calories colours also apply to the ring on the Meals page.</p>
+                </div>
+              )}
+
+              {!editingAny && (
+                <div className="goal-ring-steps-block gr-sec" data-first={secOrder('steps') === 0 || undefined} style={{ order: secOrder('steps') }}>
+                  <div className="goal-ring-steps-head">
+                    <span className="goal-ring-steps-icon" style={{ background: schemeCss(ringCfg.schemes.steps) }}><Footprints size={16} /></span>
                     <span className="goal-ring-steps-title">Daily Steps</span>
                     <span className="goal-ring-steps-pct">{Math.round(stepsPct)}%</span>
                   </div>
-                  <div className="goal-ring-steps-bar"><span style={{ width: `${stepsPct}%` }} /></div>
+                  <div className="goal-ring-steps-bar"><span style={{ width: `${stepsPct}%`, background: schemeCss(ringCfg.schemes.steps, 90) }} /></div>
                   <div className="goal-ring-modal-rows">
                     {([
                       ['Today', stepsToday != null ? `${Math.round(stepsToday).toLocaleString()} steps` : '—'],
@@ -830,8 +930,8 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                 </div>
               )}
 
-              <div className="goal-ring-modal-actions">
-                {(editingGoal || editingSteps) ? null : goalType === 'weight' ? (
+              <div className="goal-ring-modal-actions" style={{ order: 50 }}>
+                {editingAny ? null : (
                   <>
                     <button className="goal-ring-modal-btn" onClick={openEditGoal}>
                       Weight Goal
@@ -843,22 +943,16 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
                       Step Goal
                     </button>
                   </>
-                ) : (
-                  <>
-                    <button className="goal-ring-modal-btn"
-                      onClick={() => { setShowDetail(false); navigate('/profile') }}>
-                      Edit Goal
-                    </button>
-                    <button className="goal-ring-modal-btn"
-                      onClick={() => { setShowDetail(false); navigate('/compare') }}>
-                      View Compare
-                    </button>
-                  </>
                 )}
               </div>
+              {!editingAny && (
+                <button type="button" className="gr-edit-rings-btn" style={{ order: 51 }} onClick={() => setEditingRings(true)}>
+                  <Palette size={15} /> Edit Rings
+                </button>
+              )}
 
-              {goalType === 'weight' && !editingGoal && !editingSteps && latestWeight && (
-                <p className="goal-ring-modal-last-synced">
+              {goalType === 'weight' && !editingAny && latestWeight && (
+                <p className="goal-ring-modal-last-synced" style={{ order: 52 }}>
                   Last Synced · {shortDate(latestWeight.date)}
                 </p>
               )}
