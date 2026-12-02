@@ -106,6 +106,7 @@ function WeekStreakBar({ dates, logged, today, streak, viewDate, onSelectDate }:
             <button
               key={d}
               className="week-streak-day"
+              data-no-press-glow
               onClick={() => onSelectDate(d)}
               aria-label={d}
             >
