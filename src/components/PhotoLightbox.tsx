@@ -40,7 +40,8 @@ function touchDist(touches: ReactTouchEvent['touches']) {
   return Math.hypot(dx, dy)
 }
 
-function LightboxPane({ photos, initialIndex, pane, selectable, selected, onSelect, onActiveChange, onSwipeDate }: {
+function LightboxPane({ photos, initialIndex, pane, selectable, selected, onSelect, onActiveChange, onSwipeDate, onDeselect }: {
+  onDeselect?: () => void
   photos: (LightboxEntry | null)[]
   initialIndex: number
   pane: Pane
@@ -57,6 +58,9 @@ function LightboxPane({ photos, initialIndex, pane, selectable, selected, onSele
   onSwipeDate?: (direction: 'prev' | 'next') => void
 }) {
   const [index, setIndex] = useState(Math.max(0, Math.min(initialIndex, photos.length - 1)))
+  // Compare mode sizes each frame to its photo's own shape so the whole
+  // person shows, uncropped, as large as the space allows.
+  const [ratio, setRatio] = useState<number | null>(null)
   const peek = useVerticalPeekSwipe({ index, count: photos.length, onChange: setIndex })
 
   // Pinch-to-zoom — resets whenever the displayed photo changes (paging
@@ -155,6 +159,7 @@ function LightboxPane({ photos, initialIndex, pane, selectable, selected, onSele
   return (
     <div
       className={`lightbox-pane ${selectable ? 'lightbox-pane--split' : ''} ${selected ? 'lightbox-pane--selected' : ''}`}
+      style={selectable && ratio ? { ['--r' as string]: ratio } : undefined}
       onClick={e => { e.stopPropagation(); if (selectable) onSelect() }}
     >
       <div
@@ -193,6 +198,7 @@ function LightboxPane({ photos, initialIndex, pane, selectable, selected, onSele
                   src={current.photoDataUrl}
                   alt=""
                   className="lightbox-img"
+                  onLoad={e => { const i = e.currentTarget; if (i.naturalWidth && i.naturalHeight) setRatio(i.naturalWidth / i.naturalHeight) }}
                   // Matches the layoutId the grid thumbnail this photo came
                   // from used (ProgressCheckIns.tsx) — when they match, Motion
                   // morphs the thumbnail's actual screen position/size into
@@ -211,6 +217,11 @@ function LightboxPane({ photos, initialIndex, pane, selectable, selected, onSele
           </div>
         </div>
       </div>
+      {onDeselect && (
+        <button type="button" className="lightbox-deselect" onClick={e => { e.stopPropagation(); onDeselect() }} aria-label="Remove this photo and pick another">
+          <X size={14} />
+        </button>
+      )}
       {photos.length > 1 && <div className="lightbox-peek-count">{index + 1} / {photos.length}</div>}
     </div>
   )
@@ -231,14 +242,11 @@ function LightboxPane({ photos, initialIndex, pane, selectable, selected, onSele
     already-saved photo, so a caller viewing a not-yet-saved staged photo
     simply omits them. */
 /** Side-by-side pane with an × to remove that photo from the comparison. */
-function PaneWrap({ show, onDeselect, children }: { show: boolean; onDeselect: () => void; children: React.ReactNode }) {
-  if (!show) return <>{children}</>
+function PaneWrap({ split, children }: { split: boolean; children: React.ReactNode }) {
+  if (!split) return <>{children}</>
   return (
     <div className="lightbox-pane-wrap">
       {children}
-      <button type="button" className="lightbox-deselect" onClick={e => { e.stopPropagation(); onDeselect() }} aria-label="Remove this photo and pick another">
-        <X size={14} />
-      </button>
     </div>
   )
 }
@@ -381,7 +389,7 @@ export default function PhotoLightbox({
       </button>
 
       <div className={`lightbox-stage ${sideBySide ? 'lightbox-stage--split' : ''}`} onClick={e => e.stopPropagation()}>
-        <PaneWrap show={sideBySide && !!onDeselect} onDeselect={() => onDeselect?.('primary')}>
+        <PaneWrap split={sideBySide}>
         <LightboxPane
           // Keyed on the list's own date (or photoId as a fallback) so
           // swiping to a different date's `primary` array — a totally new
@@ -397,10 +405,11 @@ export default function PhotoLightbox({
           onSelect={() => setSelectedPane('primary')}
           onActiveChange={handleActiveChange}
           onSwipeDate={sideBySide ? undefined : onSwipeDate}
+          onDeselect={sideBySide && onDeselect ? () => onDeselect('primary') : undefined}
         />
         </PaneWrap>
         {sideBySide && (
-          <PaneWrap show={!!onDeselect} onDeselect={() => onDeselect?.('secondary')}>
+          <PaneWrap split>
           <LightboxPane
             photos={secondary!}
             initialIndex={secondaryInitialIndex}
@@ -409,6 +418,7 @@ export default function PhotoLightbox({
             selected={selectedPane === 'secondary'}
             onSelect={() => setSelectedPane('secondary')}
             onActiveChange={handleActiveChange}
+            onDeselect={onDeselect ? () => onDeselect('secondary') : undefined}
           />
           </PaneWrap>
         )}

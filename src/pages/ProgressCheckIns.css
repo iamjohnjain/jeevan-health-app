@@ -517,7 +517,8 @@
 }
 .pci-pair-base { display: flex; gap: 12px; align-items: center; }
 .pci-pair-base-img { position: relative; width: 104px; flex: none; }
-.pci-pair-base-img img { width: 104px; height: 138px; object-fit: cover; border-radius: 12px; display: block; box-shadow: 0 0 0 1.5px var(--purple), 0 6px 20px rgba(166,107,245,0.25); }
+.pci-pair-base-img { padding: 2px; border-radius: 14px; background: var(--gradient-brand-wide); box-shadow: 0 6px 20px rgba(166,107,245,0.25); width: 108px; }
+.pci-pair-base-img img { width: 104px; height: 138px; object-fit: cover; border-radius: 12px; display: block; }
 .pci-pair-base-text { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--text-secondary); }
 .pci-pair-base-text strong { color: var(--text-primary); font-size: 15px; }
 .pci-pair-hint { color: var(--text-tertiary); font-size: 12px; }
@@ -551,6 +552,9 @@
   border: 1.5px solid transparent !important; box-shadow: 0 0 12px color-mix(in srgb, var(--tag, var(--purple)) 35%, transparent) !important;
 }
 .wpr-title-row { display: flex; align-items: center; gap: 12px; }
-/* Chips stretch to fill each row — no ragged empty space on the right */
-.pci-tags .pci-tag { flex: 1 1 auto; justify-content: center; }
-.pci-tags .pci-tag--add { flex: 0 0 34px; }
+/* Equal-width chips on a 4-column grid; + takes the next cell. */
+.pci-tags { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pci-tags .pci-tag { justify-content: center; min-width: 0; padding-left: 8px; padding-right: 8px; }
+.pci-tags .pci-tag-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pci-tags .pci-tag--add { width: auto; }
+.pci-tags .pci-tag-new { grid-column: span 2; }

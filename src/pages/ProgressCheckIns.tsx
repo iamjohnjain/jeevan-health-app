@@ -364,7 +364,7 @@ function TagChips({ tags, selectedKey, selectedKeys, onSelect, onAdd, includeAll
       {tags.map(t => (
         <button key={t.key} type="button" className={`pci-tag ${selectedKey === t.key || selectedKeys?.includes(t.key) ? 'pci-tag--active' : ''}`}
           style={{ ['--tag' as string]: t.color }} onClick={() => onSelect(t)}>
-          <span className="pci-tag-dot" />{t.label}
+          <span className="pci-tag-dot" /><span className="pci-tag-label">{t.label}</span>
         </button>
       ))}
       {adding ? (
@@ -392,7 +392,7 @@ function CompareIcon({ size = 22 }: { size?: number }) {
 
 function PhotoTagBadge({ photo }: { photo: ProgressPhoto }) {
   const t = tagFor(photo)
-  return <span className="pci-badge" style={{ ['--tag' as string]: t.color }}><span className="pci-tag-dot" />{t.label}</span>
+  return <span className="pci-badge" style={{ ['--tag' as string]: t.color }}><span className="pci-tag-dot" /><span className="pci-tag-label">{t.label}</span></span>
 }
 
 interface StagedPhoto {

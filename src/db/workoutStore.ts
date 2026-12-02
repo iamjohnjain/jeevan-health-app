@@ -124,7 +124,7 @@ export async function deleteWorkout(id: string): Promise<void> {
   await db.delete('workouts', id)
   void syncEngine.queueWrite('workouts', 'delete', id, { id })
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('workout-saved'))
-  showToast('Workout deleted', 'info')
+  showToast('Workout Deleted', 'info')
 }
 
 // ─── Read ─────────────────────────────────────────────────────────────────────
