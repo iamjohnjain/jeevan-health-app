@@ -271,3 +271,50 @@
 .wpr-legend-chip { min-height: 36px; padding: 0 12px; position: relative; touch-action: manipulation; }
 .wpr-legend-chip:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .wpr-legend-chip::after { content: ''; position: absolute; inset: -4px 0; } /* 44px tap area */
+
+/* ── Redesigned exercise card: brand gradient language ── */
+.wpr-card--hero {
+  position: relative; gap: 16px; padding: 20px;
+  background:
+    radial-gradient(120% 60% at 100% 0%, rgba(166,107,245,.14), transparent 60%),
+    radial-gradient(90% 50% at 0% 0%, rgba(251,138,76,.10), transparent 60%),
+    var(--bg-card);
+  border: 1px solid transparent; border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.28);
+}
+.wpr-card--hero::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+  background: linear-gradient(135deg, rgba(251,138,76,.55), rgba(166,107,245,.45) 50%, rgba(91,127,255,.4));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+}
+.wpr-card--hero .wpr-card-name { font-size: 20px; letter-spacing: -.01em; }
+.wpr-card-icon {
+  width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--gradient-brand); color: #fff; box-shadow: 0 6px 16px rgba(166,107,245,.35);
+}
+.wpr-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.wpr-stat {
+  display: flex; flex-direction: column; gap: 4px; padding: 12px;
+  background: rgba(255,255,255,.035); border: 1px solid var(--border-subtle); border-radius: 14px; min-width: 0;
+}
+.wpr-stat--pr { background: linear-gradient(160deg, rgba(251,138,76,.12), rgba(166,107,245,.10)); border-color: rgba(166,107,245,.28); }
+.wpr-stat-label { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-tertiary); }
+.wpr-stat-value { font-size: 22px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.wpr-stat-value small { font-size: 12px; font-weight: 600; color: var(--text-tertiary); -webkit-text-fill-color: var(--text-tertiary); }
+.wpr-stat-value.is-up { color: var(--green); }
+.wpr-stat-value.is-down { color: #F47C86; }
+.wpr-stat-sub { font-size: 11px; color: var(--text-tertiary); min-height: 14px; }
+.wpr-gradient-text { background: var(--gradient-brand); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.wpr-card--hero .wpr-chart { margin: 0; padding: 12px 10px 10px; background: rgba(0,0,0,.18); border: 1px solid var(--border-subtle); border-radius: 16px; }
+.wpr-card--hero .wpr-chart-pr { stroke: #A66BF5; opacity: .7; }
+.wpr-card--hero .wpr-chart-readout { padding: 0 4px; }
+.wpr-card--hero .wpr-suggestion {
+  align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px;
+  background: linear-gradient(135deg, rgba(251,138,76,.10), rgba(91,127,255,.10)); border: 1px solid rgba(166,107,245,.25); color: var(--text-primary);
+}
+.wpr-sugg-badge { width: 32px; height: 32px; flex-shrink: 0; border-radius: 10px; display: grid; place-items: center; background: var(--gradient-brand); color: #fff; }
+.wpr-sugg-label { display: block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-tertiary); margin-bottom: 2px; }
+.wpr-sugg-text { display: block; font-size: 14px; font-weight: 600; line-height: 1.35; }
+[data-theme="light"] .wpr-card--hero .wpr-chart { background: rgba(0,0,0,.03); }
+[data-theme="light"] .wpr-stat { background: rgba(0,0,0,.025); }

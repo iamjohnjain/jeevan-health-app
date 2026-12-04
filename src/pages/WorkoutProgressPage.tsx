@@ -10,8 +10,9 @@ import { PhotoLockButton, PhotoLockGate } from '../components/PhotoLock'
 import { EQUIPMENT_LABEL, type EquipmentId } from '../lib/equipment'
 import './WorkoutProgressPage.css'
 
+// Drawn from the app's brand / ring schemes so the chart matches the rest of the UI.
 const EQ_COLOR: Record<string, string> = {
-  barbell: '#FB8A4C', dumbbell: '#A66BF5', machine: '#5B7FFF', cable: '#2ECC9A', smith: '#F47C86', bodyweight: '#FFC857', other: '#9A97A6',
+  barbell: '#FB8A4C', dumbbell: '#A66BF5', machine: '#5B7FFF', cable: '#E97AA6', smith: '#7F74FB', bodyweight: '#FFB36B', other: '#9A97A6',
 }
 // Line style per equipment so series never depend on colour alone.
 const EQ_DASH: Record<string, string | undefined> = {
@@ -50,6 +51,7 @@ function E1rmChart({ history }: { history: ExerciseHistory }) {
   const y = (v: number) => T + (1 - (v - lo) / (hi - lo || 1)) * (H - T - B)
   const ticks = [lo, Math.round((lo + hi) / 2), hi]
   const pr = Math.max(...vals)
+  const shownCount = lines.filter(l => shown(l.eq)).length
   const pickedPt = picked ? lines.find(l => l.eq === picked.eq)?.pts.find(p => p.date === picked.date) : undefined
   const firstBest = lines[0]?.pts[0], lastBest = lines[0]?.pts[lines[0].pts.length - 1]
   const summary = `${history.name}: ${dates.length} sessions from ${fmtShort(dates[0])} to ${fmtShort(dates[dates.length - 1])}. `
@@ -67,6 +69,14 @@ function E1rmChart({ history }: { history: ExerciseHistory }) {
         ) : <span>Tap a dot for the set behind it</span>}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="wpr-chart-svg" aria-label={summary}>
+        <defs>
+          <linearGradient id="wpr-line-grad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#FB8A4C" /><stop offset=".55" stopColor="#A66BF5" /><stop offset="1" stopColor="#5B7FFF" />
+          </linearGradient>
+          <linearGradient id="wpr-area-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#A66BF5" stopOpacity=".28" /><stop offset="1" stopColor="#A66BF5" stopOpacity="0" />
+          </linearGradient>
+        </defs>
         {ticks.map(t => (
           <g key={t}>
             <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="wpr-chart-grid" />
@@ -77,10 +87,16 @@ function E1rmChart({ history }: { history: ExerciseHistory }) {
         {sets.filter(p => shown(p.eq)).map((p, i) => (
           <circle key={i} cx={x(p.date)} cy={y(p.e1rm)} r={2.4} fill={EQ_COLOR[p.eq]} opacity={0.3} />
         ))}
-        {lines.filter(l => shown(l.eq)).map(l => (
+        {(() => {
+          const prim = lines.filter(l => shown(l.eq))[0]
+          if (!prim || prim.pts.length < 2) return null
+          const pts = prim.pts.map(p => `${x(p.date)},${y(p.e1rm)}`)
+          return <polygon points={`${x(prim.pts[0].date)},${H - B} ${pts.join(' ')} ${x(prim.pts[prim.pts.length - 1].date)},${H - B}`} fill="url(#wpr-area-grad)" />
+        })()}
+        {lines.filter(l => shown(l.eq)).map((l, li) => (
           <g key={l.eq}>
             {l.pts.length > 1 && (
-              <polyline fill="none" stroke={EQ_COLOR[l.eq]} strokeWidth={2.2} strokeDasharray={EQ_DASH[l.eq]} strokeLinejoin="round" strokeLinecap="round"
+              <polyline fill="none" stroke={li === 0 && shownCount === 1 ? 'url(#wpr-line-grad)' : EQ_COLOR[l.eq]} strokeWidth={2.6} strokeDasharray={EQ_DASH[l.eq]} strokeLinejoin="round" strokeLinecap="round"
                 points={l.pts.map(p => `${x(p.date)},${y(p.e1rm)}`).join(' ')} />
             )}
             {l.pts.map(p => {
@@ -111,7 +127,7 @@ function E1rmChart({ history }: { history: ExerciseHistory }) {
             {eq === 'other' ? 'Other' : EQUIPMENT_LABEL[eq as EquipmentId]}
           </button>
         ))}
-        <span className="wpr-legend-note">Solid dots: session best · faint dots: every set · gold dashes: all-time PR</span>
+        <span className="wpr-legend-note">Solid dots: session best · faint dots: every set · dashed line: all-time PR</span>
       </div>
     </div>
   )
@@ -125,32 +141,45 @@ function HistoryCard({ history }: { history: ExerciseHistory }) {
     ? ((latest.bestE1RM - first.bestE1RM) / first.bestE1RM * 100)
     : null
 
+  const prDate = history.sessions.find(s => s.bestE1RM === history.allTimePR)?.date
   return (
-    <div className="wpr-card">
+    <div className="wpr-card wpr-card--hero">
       <div className="wpr-card-header">
         <div>
           <div className="wpr-card-name">{history.name}</div>
-          <div className="wpr-card-sessions">{sessions.length} sessions logged</div>
+          <div className="wpr-card-sessions">{history.sessions.length} sessions logged</div>
         </div>
-        {improvement != null && (
-          <div className={`wpr-improvement ${improvement >= 0 ? 'wpr-improvement--up' : 'wpr-improvement--down'}`}>
-            {improvement > 0 ? '+' : ''}{improvement.toFixed(0)}% 1RM
-          </div>
-        )}
+        <span className="wpr-card-icon" aria-hidden="true"><Dumbbell size={18} /></span>
       </div>
 
-      {history.allTimePR > 0 && (
-        <div className="wpr-pr-row">
-          <Award size={14} className="wpr-pr-icon" />
-          <span>All-time PR: <strong>{history.allTimePR} lb e1RM</strong></span>
+      <div className="wpr-stats">
+        <div className="wpr-stat wpr-stat--pr">
+          <span className="wpr-stat-label"><Award size={12} aria-hidden="true" /> Best</span>
+          <span className="wpr-stat-value wpr-gradient-text">{history.allTimePR || '—'}<small> lb</small></span>
+          {prDate && <span className="wpr-stat-sub">{fmtShort(prDate)}</span>}
         </div>
-      )}
+        <div className="wpr-stat">
+          <span className="wpr-stat-label">Latest</span>
+          <span className="wpr-stat-value">{latest?.bestE1RM || '—'}<small> lb</small></span>
+          {latest && <span className="wpr-stat-sub">{fmtShort(latest.date)}</span>}
+        </div>
+        <div className="wpr-stat">
+          <span className="wpr-stat-label">Change</span>
+          <span className={`wpr-stat-value ${improvement == null ? '' : improvement >= 0 ? 'is-up' : 'is-down'}`}>
+            {improvement == null ? '—' : `${improvement > 0 ? '+' : ''}${improvement.toFixed(0)}%`}
+          </span>
+          <span className="wpr-stat-sub">{improvement == null ? '' : improvement >= 0 ? 'Trending up' : 'Below first'}</span>
+        </div>
+      </div>
 
       <E1rmChart history={history} />
 
       <div className="wpr-suggestion">
-        <TrendingUp size={13} className="wpr-sugg-icon" />
-        <span>{history.suggestion}</span>
+        <span className="wpr-sugg-badge" aria-hidden="true"><TrendingUp size={14} /></span>
+        <div>
+          <span className="wpr-sugg-label">Next session</span>
+          <span className="wpr-sugg-text">{history.suggestion}</span>
+        </div>
       </div>
     </div>
   )
