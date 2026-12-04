@@ -1550,7 +1550,16 @@
   border-bottom: none;
   box-shadow: 0 -12px 40px rgba(166, 107, 245, 0.18), 0 -2px 12px rgba(251, 138, 76, 0.10);
 }
-.tmpl-sheet .log-section-title { font-size: 17px; font-weight: 700; color: var(--text-primary); }
+.tmpl-sheet .log-section-title {
+  font-size: 17px; font-weight: 700; color: var(--text-primary);
+  text-transform: none; letter-spacing: 0; padding: 0; border: none; flex: 1;
+}
+/* Inset everything from the sheet's gradient edge so the buttons and search
+   field don't sit on (and visually merge with) the sheet border. */
+.tmpl-sheet .aw-picker-search { padding: 14px 18px; }
+.tmpl-sheet .aw-picker-list { padding: 16px 18px 8px; display: flex; flex-direction: column; }
+.tmpl-sheet .tmpl-create-btn { margin-bottom: 12px; }
+.tmpl-sheet .log-title-input { margin-bottom: 14px !important; min-height: 44px; border-color: var(--border-subtle); }
 .tmpl-create-btn {
   position: relative; width: 100%; justify-content: center; margin-bottom: 14px;
   min-height: 48px; border-radius: 14px; font-weight: 600; color: var(--text-primary);
