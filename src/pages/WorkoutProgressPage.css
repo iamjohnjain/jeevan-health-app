@@ -260,3 +260,14 @@
 .wpr-legend-dot { width: 8px; height: 8px; border-radius: 50%; }
 .wpr-legend-note { flex-basis: 100%; font-size: 11px; color: var(--text-tertiary); }
 .wpr-chart-svg { max-width: 520px; margin: 0 auto; }
+
+.wpr-chart-readout {
+  display: flex; align-items: center; gap: 8px; min-height: 28px; margin-bottom: 6px;
+  font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums;
+}
+.wpr-chart-readout strong { color: var(--text-primary); font-size: 15px; }
+.wpr-chart-pt { cursor: pointer; outline: none; touch-action: manipulation; }
+.wpr-chart-pt:focus-visible circle:last-child { stroke: var(--text-primary); stroke-width: 2.5; }
+.wpr-legend-chip { min-height: 36px; padding: 0 12px; position: relative; touch-action: manipulation; }
+.wpr-legend-chip:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.wpr-legend-chip::after { content: ''; position: absolute; inset: -4px 0; } /* 44px tap area */

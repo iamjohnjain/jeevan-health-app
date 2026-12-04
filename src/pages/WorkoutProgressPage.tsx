@@ -13,6 +13,10 @@ import './WorkoutProgressPage.css'
 const EQ_COLOR: Record<string, string> = {
   barbell: '#FB8A4C', dumbbell: '#A66BF5', machine: '#5B7FFF', cable: '#2ECC9A', smith: '#F47C86', bodyweight: '#FFC857', other: '#9A97A6',
 }
+// Line style per equipment so series never depend on colour alone.
+const EQ_DASH: Record<string, string | undefined> = {
+  barbell: undefined, dumbbell: '6 4', machine: '2 4', cable: '10 4 2 4', smith: '1 3', bodyweight: '8 3', other: '3 3',
+}
 const EQ_ORDER = ['barbell', 'dumbbell', 'machine', 'cable', 'smith', 'bodyweight', 'other']
 const SHORT_DATE = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
 const fmtShort = (d: string) => SHORT_DATE.format(new Date(d + 'T12:00:00'))
@@ -21,6 +25,7 @@ const fmtShort = (d: string) => SHORT_DATE.format(new Date(d + 'T12:00:00'))
     per equipment is a solid dot joined by that equipment's line. */
 function E1rmChart({ history }: { history: ExerciseHistory }) {
   const [active, setActive] = useState<string | null>(null)
+  const [picked, setPicked] = useState<{ date: string; eq: string } | null>(null)
   const sessions = [...history.sessions].reverse() // oldest first
   type Pt = { date: string; e1rm: number; eq: string; reps: number; w: number }
   const sets: Pt[] = []
@@ -40,18 +45,32 @@ function E1rmChart({ history }: { history: ExerciseHistory }) {
   const vals = sets.filter(p => shown(p.eq)).map(p => p.e1rm)
   let lo = Math.min(...vals), hi = Math.max(...vals)
   const padV = Math.max(5, (hi - lo) * 0.12); lo = Math.max(0, Math.floor((lo - padV) / 5) * 5); hi = Math.ceil((hi + padV) / 5) * 5
-  const W = 320, H = 180, L = 34, R = 10, T = 10, B = 24
+  const W = 320, H = 180, L = 46, R = 10, T = 10, B = 24
   const x = (d: string) => dates.length === 1 ? (L + W - R) / 2 : L + dates.indexOf(d) / (dates.length - 1) * (W - L - R)
   const y = (v: number) => T + (1 - (v - lo) / (hi - lo || 1)) * (H - T - B)
   const ticks = [lo, Math.round((lo + hi) / 2), hi]
   const pr = Math.max(...vals)
+  const pickedPt = picked ? lines.find(l => l.eq === picked.eq)?.pts.find(p => p.date === picked.date) : undefined
+  const firstBest = lines[0]?.pts[0], lastBest = lines[0]?.pts[lines[0].pts.length - 1]
+  const summary = `${history.name}: ${dates.length} sessions from ${fmtShort(dates[0])} to ${fmtShort(dates[dates.length - 1])}. `
+    + (firstBest && lastBest ? `${EQUIPMENT_LABEL[lines[0].eq as EquipmentId] ?? 'Best'} e1RM went from ${firstBest.e1rm} to ${lastBest.e1rm} lb. ` : '')
+    + `All-time best ${pr} lb.`
   return (
     <div className="wpr-chart">
-      <svg viewBox={`0 0 ${W} ${H}`} className="wpr-chart-svg" role="img" aria-label={`${history.name} estimated 1-rep max over time`}>
+      <div className="wpr-chart-readout" aria-live="polite">
+        {pickedPt ? (
+          <>
+            <span className="wpr-legend-dot" style={{ background: EQ_COLOR[picked!.eq] }} />
+            <strong>{pickedPt.e1rm} lb</strong>
+            <span>{pickedPt.w} × {pickedPt.reps} · {fmtShort(pickedPt.date)}</span>
+          </>
+        ) : <span>Tap a dot for the set behind it</span>}
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="wpr-chart-svg" aria-label={summary}>
         {ticks.map(t => (
           <g key={t}>
             <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="wpr-chart-grid" />
-            <text x={L - 6} y={y(t) + 3} className="wpr-chart-tick" textAnchor="end">{t}</text>
+            <text x={L - 6} y={y(t) + 3} className="wpr-chart-tick" textAnchor="end">{t === hi ? `${t} lb` : t}</text>
           </g>
         ))}
         <line x1={L} x2={W - R} y1={y(pr)} y2={y(pr)} className="wpr-chart-pr" />
@@ -61,15 +80,24 @@ function E1rmChart({ history }: { history: ExerciseHistory }) {
         {lines.filter(l => shown(l.eq)).map(l => (
           <g key={l.eq}>
             {l.pts.length > 1 && (
-              <polyline fill="none" stroke={EQ_COLOR[l.eq]} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round"
+              <polyline fill="none" stroke={EQ_COLOR[l.eq]} strokeWidth={2.2} strokeDasharray={EQ_DASH[l.eq]} strokeLinejoin="round" strokeLinecap="round"
                 points={l.pts.map(p => `${x(p.date)},${y(p.e1rm)}`).join(' ')} />
             )}
-            {l.pts.map(p => (
-              <circle key={p.date} cx={x(p.date)} cy={y(p.e1rm)} r={p.e1rm === pr ? 5 : 4}
-                fill={EQ_COLOR[l.eq]} stroke="var(--bg-card)" strokeWidth={1.5}>
-                <title>{`${fmtShort(p.date)} · ${p.w} × ${p.reps} → ${p.e1rm} lb e1RM`}</title>
-              </circle>
-            ))}
+            {l.pts.map(p => {
+              const isPicked = picked?.date === p.date && picked.eq === l.eq
+              return (
+                <g key={p.date} className="wpr-chart-pt" role="button" tabIndex={0}
+                  aria-label={`${EQUIPMENT_LABEL[l.eq as EquipmentId] ?? 'Other'}, ${fmtShort(p.date)}: ${p.w} lb for ${p.reps} reps, ${p.e1rm} lb e1RM`}
+                  aria-pressed={isPicked}
+                  onClick={() => setPicked(isPicked ? null : { date: p.date, eq: l.eq })}
+                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPicked(isPicked ? null : { date: p.date, eq: l.eq }) } }}>
+                  <circle cx={x(p.date)} cy={y(p.e1rm)} r={16} fill="transparent" />
+                  {isPicked && <circle cx={x(p.date)} cy={y(p.e1rm)} r={8} fill="none" stroke={EQ_COLOR[l.eq]} strokeWidth={1.5} opacity={0.6} />}
+                  <circle cx={x(p.date)} cy={y(p.e1rm)} r={p.e1rm === pr ? 5 : 4}
+                    fill={EQ_COLOR[l.eq]} stroke="var(--bg-card)" strokeWidth={1.5} />
+                </g>
+              )
+            })}
           </g>
         ))}
         <text x={L} y={H - 6} className="wpr-chart-tick">{fmtShort(dates[0])}</text>
@@ -77,13 +105,13 @@ function E1rmChart({ history }: { history: ExerciseHistory }) {
       </svg>
       <div className="wpr-chart-legend">
         {eqs.map(eq => (
-          <button key={eq} className={`wpr-legend-chip ${active === eq ? 'is-on' : ''} ${active && active !== eq ? 'is-dim' : ''}`}
+          <button key={eq} aria-pressed={active === eq} className={`wpr-legend-chip ${active === eq ? 'is-on' : ''} ${active && active !== eq ? 'is-dim' : ''}`}
             onClick={() => setActive(a => a === eq ? null : eq)}>
-            <span className="wpr-legend-dot" style={{ background: EQ_COLOR[eq] }} />
+            <svg width="18" height="8" aria-hidden="true"><line x1="1" y1="4" x2="17" y2="4" stroke={EQ_COLOR[eq]} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={EQ_DASH[eq]} /></svg>
             {eq === 'other' ? 'Other' : EQUIPMENT_LABEL[eq as EquipmentId]}
           </button>
         ))}
-        <span className="wpr-legend-note">Line = session best · faint = every set · dashed = PR</span>
+        <span className="wpr-legend-note">Solid dots: session best · faint dots: every set · gold dashes: all-time PR</span>
       </div>
     </div>
   )
