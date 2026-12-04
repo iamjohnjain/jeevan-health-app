@@ -1,4 +1,4 @@
-import { getDB } from './index'
+import { getDB, getSetting, setSetting } from './index'
 import type { WorkoutSession, WorkoutExerciseEntry, ExerciseSet } from './index'
 import { syncEngine } from './syncEngine'
 import { showToast } from '../utils/toast'
@@ -16,6 +16,18 @@ export function estimateOneRM(weightLbs: number, reps: number): number {
 
 export function totalVolume(sets: ExerciseSet[]): number {
   return sets.reduce((n, s) => n + s.weightLbs * s.reps, 0)
+}
+
+// ─── What a session holds ─────────────────────────────────────────────────────
+//
+// One session can hold lifts AND cardio (lift, then 15 min on the stairs).
+// `type` stays 'lifting' whenever there are lifts, 'cardio' otherwise.
+
+export function hasStrength(w: Pick<WorkoutSession, 'type' | 'exercises'>): boolean {
+  return w.type === 'lifting' || (w.exercises ?? []).some(e => !e.isBreak)
+}
+export function hasCardio(w: Pick<WorkoutSession, 'type' | 'cardioEntries'>): boolean {
+  return w.type === 'cardio' || (w.cardioEntries?.length ?? 0) > 0
 }
 
 // ─── Planned (future-dated) sessions ──────────────────────────────────────────
@@ -109,7 +121,7 @@ export async function annotateExercises(exercises: WorkoutExerciseEntry[]): Prom
 
 // ─── Write ────────────────────────────────────────────────────────────────────
 
-export async function saveWorkout(workout: Omit<WorkoutSession, 'id' | 'createdAt' | 'updatedAt'>): Promise<WorkoutSession> {
+export async function saveWorkout(workout: Omit<WorkoutSession, 'id' | 'createdAt' | 'updatedAt'>, opts?: { silent?: boolean }): Promise<WorkoutSession> {
   const db = await getDB()
   const now = new Date().toISOString()
   const id = `workout_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
@@ -121,7 +133,7 @@ export async function saveWorkout(workout: Omit<WorkoutSession, 'id' | 'createdA
   await db.put('workouts', full)
   void syncEngine.queueWrite('workouts', 'upsert', full.id, full)
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('workout-saved'))
-  showToast('Workout saved')
+  if (!opts?.silent) showToast('Workout saved')
   return full
 }
 
@@ -136,8 +148,17 @@ export async function updateWorkout(id: string, updates: Partial<WorkoutSession>
   if (!opts?.silent) showToast('Workout updated')
 }
 
+/** Apple Health workouts the user deleted here — never imported again. */
+export const DISMISSED_IMPORTS_KEY = 'health-workouts-dismissed'
+
 export async function deleteWorkout(id: string): Promise<void> {
   const db = await getDB()
+  const existing = await db.get('workouts', id)
+  const imported = [existing?.externalId, ...(existing?.cardioEntries ?? []).map(c => c.externalId)].filter((x): x is string => !!x)
+  if (imported.length) {
+    const dismissed = await getSetting<string[]>(DISMISSED_IMPORTS_KEY, [])
+    await setSetting(DISMISSED_IMPORTS_KEY, [...new Set([...dismissed, ...imported])].slice(-2000))
+  }
   await db.delete('workouts', id)
   void syncEngine.queueWrite('workouts', 'delete', id, { id })
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('workout-saved'))
@@ -197,8 +218,8 @@ export async function getWorkoutDateTypes(days = 400): Promise<Map<string, 'lift
   for (const w of all) {
     if (w.date < cutoffStr) continue
     const entry = byDate.get(w.date) ?? { lift: false, cardio: false }
-    if (w.type === 'lifting') entry.lift = true
-    else entry.cardio = true
+    if (hasStrength(w)) entry.lift = true
+    if (hasCardio(w)) entry.cardio = true
     byDate.set(w.date, entry)
   }
   const result = new Map<string, 'lift' | 'cardio' | 'both'>()
@@ -368,7 +389,7 @@ export const CARDIO_SUBTYPES = [
   { id: 'running',        label: 'Running' },
   { id: 'walking',        label: 'Walking' },
   { id: 'cycling',        label: 'Cycling' },
-  { id: 'stairmaster',    label: 'StairMaster' },
+  { id: 'stairmaster',    label: 'Stair Master' },
   { id: 'basketball',     label: 'Basketball' },
   { id: 'volleyball',     label: 'Volleyball' },
   { id: 'sports',         label: 'Sports' },

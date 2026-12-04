@@ -87,6 +87,16 @@ struct MainTabView: View {
               let token  = auth.accessToken
         else { return }
 
+        // Connected before workouts were read: ask once for the new types
+        // (HealthKit only shows the ones not answered yet), then sync.
+        if hk.needsAuthUpgrade {
+            Task {
+                await hk.requestMissingAuthorizations()
+                sync.startSync(userId: userId, accessToken: token, authManager: auth, healthKitManager: hk)
+            }
+            return
+        }
+
         if let last = sync.syncState.lastAttemptedSync, Date().timeIntervalSince(last) < 60 {
             return
         }

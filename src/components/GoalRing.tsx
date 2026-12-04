@@ -13,6 +13,7 @@ import { getMetabolismState } from '../db/metabolismStore'
 import { getDailyTotals } from '../db/nutritionStore'
 import { useRingConfig, saveRingConfig, ringGeometry, schemeCss, SCHEMES, SCHEME_IDS, RING_IDS, RING_LABEL, type RingId } from '../lib/ringConfig'
 import { targetCalories } from '../lib/metabolism'
+import { useCalorieBudget } from '../hooks/useCalorieBudget'
 import { minSafeCalories } from '../lib/nutritionMath'
 import type { ProfileData, NutritionGoals } from '../db'
 import type { DailySnapshot } from '../types/health'
@@ -213,6 +214,7 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
   const [measuredTdee, setMeasuredTdee] = useState<number | null>(null)
   const ringCfg = useRingConfig()
   const [caloriesIn, setCaloriesIn] = useState(0)
+  const calorieBudget = useCalorieBudget(localDateStr())
   const [editingRings, setEditingRings] = useState(false)
   useEffect(() => {
     const day = snapshot.date || localDateStr()
@@ -451,7 +453,8 @@ export default function GoalRing({ snapshot, latestWeight, latestBodyFat, latest
   const headStart = (p: number) => HEAD_START + p * (100 - HEAD_START) / 100
 
   // Calories (same numbers as the Meals ring)
-  const calGoal = nutritionGoals.calories ?? 0
+  // Workout calories raise the target only when the user turned that on.
+  const calGoal = (nutritionGoals.calories ?? 0) + calorieBudget.bonus
   const calPct = calGoal > 0 ? clamp(caloriesIn / calGoal * 100) : 0
   const calLeft = Math.max(0, Math.round(calGoal - caloriesIn))
 

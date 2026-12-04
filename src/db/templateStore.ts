@@ -40,12 +40,13 @@ export async function deleteTemplate(id: string): Promise<void> {
 export async function workoutToTemplate(
   name: string,
   exercises: WorkoutExerciseEntry[],
-  opts: { notes?: string; targetMuscles?: string[]; estimatedDurationMin?: number } = {}
+  opts: { notes?: string; targetMuscles?: string[]; estimatedDurationMin?: number; cardio?: WorkoutTemplate['cardio'] } = {}
 ): Promise<WorkoutTemplate> {
   // Strip PR/e1rm annotations — they belong to that session, not the template
   const clean = exercises.map(ex => ({
     ...ex,
     sets: ex.sets.map(s => ({ reps: s.reps, weightLbs: s.weightLbs, equipment: (s as typeof s & { equipment?: string }).equipment })),
   }))
-  return saveTemplate({ name, exercises: clean, ...opts })
+  const { cardio, ...rest } = opts
+  return saveTemplate({ name, exercises: clean, ...rest, ...(cardio?.length ? { cardio } : {}) })
 }

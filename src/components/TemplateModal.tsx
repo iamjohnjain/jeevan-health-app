@@ -1,9 +1,13 @@
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { Plus, X } from 'lucide-react'
+import { Plus, X, HeartPulse } from 'lucide-react'
 import { saveTemplate, updateTemplate, getTemplates } from '../db/templateStore'
 import type { WorkoutTemplate } from '../db/templateStore'
-import type { WorkoutExerciseEntry } from '../db'
+import type { WorkoutExerciseEntry, TemplateCardio } from '../db'
+import { ExercisePicker } from '../pages/ActiveWorkout'
+import CardioIcon from './icons/CardioIcon'
+import { findCardio, displayActivityName } from '../lib/cardio'
+import { useUnits } from '../hooks/useUnits'
 import { EXERCISE_LIBRARY } from '../db/workoutStore'
 import { getAllExerciseNames, capitalizeExerciseName, rememberCustomExercise } from '../db/trainingStore'
 import { useScrollLock } from '../hooks/useScrollLock'
@@ -27,6 +31,7 @@ interface TemplateModalProps {
     notes?: string
     estimatedDurationMin: number
     exercises: WorkoutExerciseEntry[]
+    cardio?: TemplateCardio[]
   }) => void
 }
 
@@ -58,6 +63,24 @@ export default function TemplateModal({ existing, onClose, onSaved, onUseOnce }:
     })) ?? [{ name: '', sets: 3, reps: '8' }]
   )
   const [duration, setDuration] = useState(existing?.estimatedDurationMin ?? 60)
+  // Cardio rows: activity + target minutes and (where it makes sense) distance.
+  const { distance: distUnit } = useUnits()
+  const mi = distUnit !== 'km'
+  const KM_PER_MI = 1.609344
+  const [cardio, setCardio] = useState<Array<{ type: string; name: string; durationMin: number | ''; distance: number | '' }>>(
+    (existing?.cardio ?? []).map(c => ({
+      type: c.type, name: c.name, durationMin: c.durationMin ?? '',
+      distance: c.distanceKm != null ? +(mi ? c.distanceKm / KM_PER_MI : c.distanceKm).toFixed(2) : '',
+    }))
+  )
+  const [showCardioPicker, setShowCardioPicker] = useState(false)
+  function buildCardio(): TemplateCardio[] {
+    return cardio.map(c => ({
+      type: c.type, name: c.name,
+      durationMin: c.durationMin === '' ? undefined : +c.durationMin,
+      distanceKm: c.distance === '' ? undefined : +(mi ? +c.distance * KM_PER_MI : +c.distance).toFixed(3),
+    }))
+  }
   const [saving, setSaving] = useState(false)
 
   useScrollLock()
@@ -102,6 +125,7 @@ export default function TemplateModal({ existing, onClose, onSaved, onUseOnce }:
           name: name.trim(),
           notes: notes || undefined,
           exercises: cleanedExercises,
+          cardio: buildCardio(),
           estimatedDurationMin: duration,
           ...groupFields(),
         })
@@ -110,6 +134,7 @@ export default function TemplateModal({ existing, onClose, onSaved, onUseOnce }:
           name: name.trim(),
           notes: notes || undefined,
           exercises: cleanedExercises,
+          cardio: buildCardio(),
           estimatedDurationMin: duration,
           targetMuscles: [],
           ...groupFields(),
@@ -125,19 +150,20 @@ export default function TemplateModal({ existing, onClose, onSaved, onUseOnce }:
 
   function handleUseOnce() {
     const cleanedExercises = buildCleanedExercises()
-    if (!cleanedExercises.length || !onUseOnce) return
+    if ((!cleanedExercises.length && !cardio.length) || !onUseOnce) return
     onUseOnce({
       name: name.trim() || 'Workout',
       notes: notes || undefined,
       estimatedDurationMin: duration,
       exercises: cleanedExercises,
+      cardio: buildCardio(),
     })
     void Promise.all(cleanedExercises.map(ex => rememberCustomExercise(ex.name)))
     onClose()
   }
 
   const showDualActions = !!onUseOnce && !existing
-  const hasNamedExercise = exercises.some(ex => ex.name.trim())
+  const hasNamedExercise = exercises.some(ex => ex.name.trim()) || cardio.length > 0
 
   return createPortal(
     <AnimatedOverlay className="tmpl-modal-overlay" onClick={onClose}>
@@ -200,6 +226,44 @@ export default function TemplateModal({ existing, onClose, onSaved, onUseOnce }:
           </div>
 
           <div>
+            <div className="log-exercises-header" style={{ marginBottom: 8 }}>
+              <span className="log-section-title">Cardio &amp; Sports</span>
+              <button className="add-exercise-btn" onClick={() => setShowCardioPicker(true)}>+ Add</button>
+            </div>
+            {cardio.length === 0 ? (
+              <button className="tmpl-add-ex-btn" onClick={() => setShowCardioPicker(true)}>
+                <HeartPulse size={14} /> Add cardio, like 15 min StairMaster
+              </button>
+            ) : (
+              <div className="tmpl-exercises-list">
+                {cardio.map((c, i) => {
+                  const act = findCardio(c.type)
+                  const set = (patch: Partial<typeof c>) => setCardio(p => p.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+                  return (
+                    <div key={i} className="tmpl-cardio-edit">
+                      <span className="tmpl-cardio-icon"><CardioIcon type={c.type} size={16} /></span>
+                      <span className="tmpl-cardio-name">{displayActivityName(c.name)}</span>
+                      <label className="tmpl-cardio-num">
+                        <input type="number" inputMode="decimal" min={0} value={c.durationMin} aria-label={`${c.name} minutes`}
+                          onChange={e => set({ durationMin: e.target.value === '' ? '' : Math.max(0, +e.target.value) })} />
+                        <span>min</span>
+                      </label>
+                      {act.distance && (
+                        <label className="tmpl-cardio-num">
+                          <input type="number" inputMode="decimal" min={0} step={0.1} value={c.distance} aria-label={`${c.name} distance`}
+                            onChange={e => set({ distance: e.target.value === '' ? '' : Math.max(0, +e.target.value) })} />
+                          <span>{mi ? 'mi' : 'km'}</span>
+                        </label>
+                      )}
+                      <button className="tmpl-ex-remove" onClick={() => setCardio(p => p.filter((_, j) => j !== i))} aria-label={`Remove ${c.name}`}><X size={13} /></button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          <div>
             <label className="log-label">Group <span className="tmpl-label-hint">— optional, for a rotation like Push / Pull / Legs</span></label>
             <div className="tmpl-group-row">
               <input className="log-tmpl-name-input tmpl-group-input" list="tmpl-groups" placeholder="e.g. Push Pull Legs"
@@ -243,6 +307,15 @@ export default function TemplateModal({ existing, onClose, onSaved, onUseOnce }:
           )}
         </div>
       </AnimatedSheet>
+      {showCardioPicker && (
+        <ExercisePicker
+          mode="cardio"
+          onPick={n => setExercises(p => [...p.filter(ex => ex.name.trim()), { name: n, sets: 3, reps: '8' }])}
+          onPickCardio={a => setCardio(p => [...p, { type: a.id, name: a.name, durationMin: '', distance: '' }])}
+          onAiExercises={() => {}}
+          onClose={() => setShowCardioPicker(false)}
+        />
+      )}
     </AnimatedOverlay>,
     document.body
   )

@@ -603,3 +603,12 @@
 .rem-up + .rem-up { border-top: 1px solid var(--border-subtle); }
 .rem-up-when { min-width: 92px; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .rem-up-title { color: var(--text-primary); }
+
+/* Count workout calories switch (Daily Targets card) */
+.jset-switch-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px;
+  padding: 12px 0; margin-top: 4px; border: 0; background: none; font: inherit;
+  text-align: left; color: inherit; cursor: pointer;
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+}
+.jset-switch-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }

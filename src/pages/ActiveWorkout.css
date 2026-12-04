@@ -619,3 +619,27 @@
 .aw-coach--ease .aw-coach-icon { color: var(--yellow); }
 .aw-coach--caution { background: color-mix(in srgb, var(--red) 10%, transparent); border-color: color-mix(in srgb, var(--red) 28%, transparent); }
 .aw-coach--caution .aw-coach-icon { color: var(--red); }
+
+/* ─── Picker: Strength / Cardio switch + icons ─────────────── */
+.aw-picker-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  margin: 14px 16px 2px; padding: 4px; border-radius: 14px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+.aw-picker-tab {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; border-radius: 11px; font: inherit; font-size: 14px; font-weight: 600;
+  color: var(--text-secondary); cursor: pointer; border: 1.5px solid transparent; background: transparent;
+  transition: color .15s;
+}
+.aw-picker-tab--on {
+  color: var(--text-primary); font-weight: 700;
+  background-image: linear-gradient(var(--bg-elevated), var(--bg-elevated)), var(--gradient-brand);
+  background-origin: border-box; background-clip: padding-box, border-box;
+}
+.aw-picker-icon {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 32px; height: 32px; border-radius: 10px; color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+.aw-picker-item { gap: 12px; }

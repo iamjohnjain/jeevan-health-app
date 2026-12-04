@@ -8,7 +8,7 @@ import {
   Lightbulb, Flame,
   ChevronLeft, ChevronRight, Copy, Clipboard,
   LayoutTemplate, Check, X, AlertTriangle, Play, Sparkles,
-  GripVertical, Coffee, CalendarDays, CalendarClock,
+  GripVertical, Clock, CalendarDays, CalendarClock, Watch, HeartPulse,
   Pencil, Timer, Pause, Square, Award,
 } from 'lucide-react'
 import { useRestTimer, formatRestTime } from '../hooks/useRestTimer'
@@ -30,6 +30,11 @@ import {
 } from '../db/workoutStore'
 import type { ExerciseLastPerf } from '../db/workoutStore'
 import { coachNextSet } from '../lib/setCoach'
+import { findCardio, newCardioEntry, withCalories, entryFromTemplate, displayActivityName, type BodyStats, type CardioActivity } from '../lib/cardio'
+import { sessionCalories, getBodyStats } from '../lib/workoutCalories'
+import CardioEntryRow from '../components/CardioEntryRow'
+import CardioIcon from '../components/icons/CardioIcon'
+import DayActivityCard from '../components/DayActivityCard'
 import SetRpeButton from '../components/SetRpeButton'
 import {
   seedExerciseLibraryIfEmpty,
@@ -43,7 +48,7 @@ import AiInsight from '../components/AiInsight'
 import { getWorkoutNote, isAiInsightsAvailable } from '../lib/aiInsights'
 import { getProfile } from '../db/profileStore'
 import type { ProfileData } from '../db/profileStore'
-import type { WorkoutSession, ExerciseSet, WorkoutExerciseEntry } from '../db'
+import type { WorkoutSession, ExerciseSet, WorkoutExerciseEntry, CardioEntry, TemplateCardio } from '../db'
 import { useScrollLock } from '../hooks/useScrollLock'
 import { useSwipeToClose } from '../hooks/useSwipeToClose'
 import { localDateStr, addLocalDays } from '../data/config'
@@ -483,7 +488,7 @@ function DragHandle(props: React.HTMLAttributes<HTMLButtonElement>) {
 function BreakMarker({ onRemove, dragHandleProps }: { onRemove: () => void; dragHandleProps?: React.HTMLAttributes<HTMLButtonElement> }) {
   return (
     <div className="break-marker">
-      <Coffee size={14} />
+      <Clock size={14} aria-hidden="true" />
       <span>Break</span>
       {dragHandleProps && <DragHandle {...dragHandleProps} />}
       <button className="break-marker-remove" onClick={onRemove} aria-label="Remove break">
@@ -495,20 +500,23 @@ function BreakMarker({ onRemove, dragHandleProps }: { onRemove: () => void; drag
 
 // ─── WorkoutCard ──────────────────────────────────────────────────────────────
 
-function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
+function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy, body }: {
   w: WorkoutSession
   prMap: Map<string, number>
   exerciseNames: string[]
   onDelete: () => void
   onCopy: () => void
+  /** Weight/age/sex for cardio calorie estimates. */
+  body: BodyStats | null
 }) {
   const [open, setOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [exercises, setExercises] = useState<ExEntry[]>(w.exercises)
+  const [cardio, setCardio] = useState<CardioEntry[]>(w.cardioEntries ?? [])
   // Our own edits persist via `persist()` without refetching, so `w` only
   // changes reference when something external updated this session (e.g. a
   // template merged into it from the picker) — safe to always resync then.
-  useEffect(() => { setExercises(w.exercises) }, [w.id, w.updatedAt])
+  useEffect(() => { setExercises(w.exercises); setCardio(w.cardioEntries ?? []) }, [w.id, w.updatedAt])
   const [showExercisePicker, setShowExercisePicker] = useState(false)
   const [showSaveAsTmpl, setShowSaveAsTmpl] = useState(false)
   const [tmplName, setTmplName] = useState('')
@@ -540,6 +548,12 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
   // empty card), same persisted timer `ActiveWorkout` uses, so starting it
   // from either place behaves the same and survives a reload.
   const hasLoggedSets = !planned && exercises.some(ex => ex.sets.length > 0)
+  // One session can hold lifts and cardio — each gets its own pill.
+  const showLift = exercises.some(e => !e.isBreak) || (w.type === 'lifting' && cardio.length === 0)
+  const showCardio = cardio.length > 0 || (w.type === 'cardio' && !isRestDay)
+  const burn = sessionCalories({ ...w, cardioEntries: cardio })
+  const cardioMinutes = cardio.reduce((n, c) => n + (c.durationMin || 0), 0)
+  const itemCount = exercises.filter(e => !e.isBreak).length + cardio.length
   const { restSecs, start: startRest, elapsedSecs, swPaused, startStopwatch, pauseStopwatch, resumeStopwatch, endStopwatch, stopwatchNow, stopAll: stopRest } = useRestTimer(() => {})
   const [swMenu, setSwMenu] = useState(false)
   const [durationMin, setDurationMin] = useState(w.durationMin)
@@ -562,9 +576,27 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
+  const typeFor = (ex: ExEntry[], cd: CardioEntry[]) =>
+    ex.some(e => !e.isBreak) ? 'lifting' : cd.length > 0 ? 'cardio' : w.type
+
   function persist(next: ExEntry[]) {
     setExercises(next)
-    annotateExercises(next).then(annotated => updateWorkout(w.id, { exercises: annotated }, { silent: true }))
+    annotateExercises(next).then(annotated => updateWorkout(w.id, { exercises: annotated, type: typeFor(next, cardio) }, { silent: true }))
+  }
+
+  function persistCardio(next: CardioEntry[]) {
+    setCardio(next)
+    // A cardio-only session hand-logged here lasts as long as its entries;
+    // a timed or imported one keeps its own clock.
+    const cardioOnly = !exercises.some(e => !e.isBreak)
+    const total = Math.round(next.reduce((n, c) => n + (c.durationMin || 0), 0))
+    const patch: Partial<WorkoutSession> = { cardioEntries: next, type: typeFor(exercises, next) }
+    if (cardioOnly && w.source !== 'apple_health' && total > 0) { patch.durationMin = total; setDurationMin(total) }
+    void updateWorkout(w.id, patch, { silent: true })
+  }
+
+  function pickCardio(a: CardioActivity) {
+    persistCardio([...cardio, withCalories(newCardioEntry(a), body)])
   }
 
   // Same picker as the "Start" live session — pick an existing exercise,
@@ -598,7 +630,8 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
     try {
       await workoutToTemplate(tmplName, exercises.filter(ex => ex.name.trim() && !ex.isBreak), {
         notes: w.notes,
-        estimatedDurationMin: w.durationMin,
+        estimatedDurationMin: w.durationMin || Math.round(cardioMinutes) || undefined,
+        cardio: cardio.map(c => ({ type: c.type, name: c.name || findCardio(c.type).name, durationMin: c.durationMin || undefined, distanceKm: c.distanceKm })),
       })
       setTmplSaved(true)
       setShowSaveAsTmpl(false)
@@ -609,25 +642,28 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
     }
   }
 
-  if (w.type === 'lifting') {
+  if (!isRestDay) {
     return (
       <>
         <div className={`wk-flat-session ${hasPR ? 'wk-flat-session--pr' : ''}`}>
           <div className="wk-flat-header">
             <div className="wk-flat-header-left">
               <div className="wk-pill-row">
-                <span className={`workout-type-pill workout-type-pill--${w.type}`}>{typeLabel}</span>
+                {showLift && <span className="workout-type-pill workout-type-pill--lifting">Lifting</span>}
+                {showCardio && <span className="workout-type-pill workout-type-pill--cardio">Cardio</span>}
                 {planned && <span className="workout-type-pill workout-type-pill--planned"><CalendarClock size={11} aria-hidden="true" />Planned</span>}
+                {w.sourceName && <span className="workout-type-pill workout-type-pill--source"><Watch size={11} aria-hidden="true" />{w.sourceName}</span>}
               </div>
-              <div className="workout-card-title">{w.title}</div>
+              <div className="workout-card-title">{displayActivityName(w.title)}</div>
               <div className="workout-card-meta">
-                {planned && !durationMin ? `${exercises.filter(e => !e.isBreak).length} exercise${exercises.filter(e => !e.isBreak).length === 1 ? '' : 's'}` : `${durationMin}min`}{w.rpe ? ` · RPE ${w.rpe}` : ''}
-                {cals ? (
-                  <span className={`wc-cal wc-cal--${w.caloriesConfidence ?? 'medium'}`}>
-                    <Flame size={11} />{cals} cal{w.caloriesConfidence === 'low' ? ' est.' : ''}
+                {planned && !durationMin ? `${itemCount} ${itemCount === 1 ? 'item' : 'items'}` : `${durationMin || Math.round(cardioMinutes)} min`}{w.rpe ? ` · RPE ${w.rpe}` : ''}
+                {w.avgHeartRate ? <span className="wc-hr"><HeartPulse size={11} aria-hidden="true" />{w.avgHeartRate} bpm</span> : null}
+                {burn ? (
+                  <span className={`wc-cal ${burn.measured ? 'wc-cal--high' : 'wc-cal--medium'}`}>
+                    <Flame size={11} aria-hidden="true" />{burn.kcal} cal{burn.measured ? '' : ' est.'}
                   </span>
                 ) : null}
-                {hasPR && <span className="workout-pr-badge">🏆 PR</span>}
+                {hasPR && <span className="workout-pr-badge"><Award size={11} aria-hidden="true" /> PR</span>}
               </div>
             </div>
             <div className="wk-flat-header-actions">
@@ -729,14 +765,26 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
             </SortableContext>
           </DndContext>
 
+          {cardio.length > 0 && (
+            <div className="wk-cardio-list">
+              {cardio.map((c, i) => (
+                <CardioEntryRow key={c.externalId ?? `c${i}`} entry={c} body={body} planned={planned}
+                  onChange={upd => persistCardio(cardio.map((x, j) => (j === i ? upd : x)))}
+                  onRemove={() => persistCardio(cardio.filter((_, j) => j !== i))} />
+              ))}
+            </div>
+          )}
+
           <div className="wk-flat-add-row">
             <button className="add-exercise-btn" onClick={() => setShowExercisePicker(true)}>
-              + Exercise
+              {showLift ? '+ Exercise' : '+ Activity'}
             </button>
-            <button className="add-break-btn"
-              onClick={() => persist([...exercises, { name: 'Break', sets: [], isBreak: true }])}>
-              <Coffee size={13} /> Break
-            </button>
+            {showLift && (
+              <button className="add-break-btn"
+                onClick={() => persist([...exercises, { name: 'Break', sets: [], isBreak: true }])}>
+                <Clock size={13} aria-hidden="true" /> Break
+              </button>
+            )}
           </div>
 
           {w.notes && <p className="workout-notes-view">{w.notes}</p>}
@@ -751,7 +799,9 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
 
         {showExercisePicker && (
           <ExercisePicker
+            mode={showLift ? 'lifting' : 'cardio'}
             onPick={pickExercise}
+            onPickCardio={pickCardio}
             onAiExercises={addAiExercises}
             onClose={() => setShowExercisePicker(false)}
           />
@@ -769,7 +819,7 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
               <span className={`workout-type-pill workout-type-pill--${isRestDay ? 'rest' : w.type}`}>{typeLabel}</span>
               {planned && <span className="workout-type-pill workout-type-pill--planned"><CalendarClock size={11} aria-hidden="true" />Planned</span>}
             </div>
-            {!isRestDay && <div className="workout-card-title">{w.title}</div>}
+            {!isRestDay && <div className="workout-card-title">{displayActivityName(w.title)}</div>}
             {!isRestDay && (
               <div className="workout-card-meta">
                 {durationMin}min{w.rpe ? ` · RPE ${w.rpe}` : ''}
@@ -827,6 +877,13 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
   )
 }
 
+/** "4 exercises · 1 cardio" */
+function templateSummary(t: WorkoutTemplate): string {
+  const n = t.exercises.filter(e => !e.isBreak).length
+  const c = t.cardio?.length ?? 0
+  return [n ? `${n} exercise${n === 1 ? '' : 's'}` : '', c ? `${c} cardio` : ''].filter(Boolean).join(' · ') || 'Empty'
+}
+
 // Grouped templates first (in rotation order), ungrouped after.
 function groupTemplates(list: WorkoutTemplate[]): [string | null, WorkoutTemplate[]][] {
   const groups = new Map<string, WorkoutTemplate[]>()
@@ -870,9 +927,9 @@ function UpNextCard({ onUse, onChoose, refreshKey }: {
         <span className="upnext-kicker"><Sparkles size={13} /> Suggested Workout</span>
         {t.group && <span className="tmpl-group-badge">{t.group}</span>}
       </div>
-      <div className="upnext-name">{t.name}</div>
+      <div className="upnext-name">{displayActivityName(t.name)}</div>
       <div className="upnext-meta">
-        {t.exercises.length} exercise{t.exercises.length !== 1 ? 's' : ''}
+        {templateSummary(t)}
         {t.estimatedDurationMin ? ` · ~${t.estimatedDurationMin} min` : ''}
       </div>
       {sugg.last && lastWhen
@@ -880,7 +937,7 @@ function UpNextCard({ onUse, onChoose, refreshKey }: {
         : <p className="upnext-reason">{sugg.reason}.</p>}
       <div className="upnext-actions">
         <button className="upnext-btn upnext-btn--primary" onClick={() => onUse(t)} aria-label={`Start ${t.name}`}>
-          <Play size={14} /><span className="upnext-btn-label">{t.name}</span>
+          <Play size={14} /><span className="upnext-btn-label">{displayActivityName(t.name)}</span>
         </button>
         <button className="upnext-btn" onClick={onChoose}>Select Template</button>
       </div>
@@ -905,10 +962,10 @@ function TemplateCard({ t, onUse, onEdit, onDelete }: {
       <div className="template-card">
         <div className="template-card-header">
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="template-card-name">{t.name}</div>
+            <div className="template-card-name">{displayActivityName(t.name)}</div>
             {t.group && <div className="tmpl-group-badge">{t.group}{t.groupOrder ? ` · #${t.groupOrder}` : ''}</div>}
             <div className="template-card-meta">
-              {t.exercises.length} exercise{t.exercises.length !== 1 ? 's' : ''}
+              {templateSummary(t)}
               {t.estimatedDurationMin ? ` · ~${t.estimatedDurationMin} min` : ''}
               {' · Updated '}{updatedDate}
             </div>
@@ -928,6 +985,14 @@ function TemplateCard({ t, onUse, onEdit, onDelete }: {
 
         {expanded && (
           <div className="template-exercises">
+            {(t.cardio ?? []).map((c, i) => (
+              <div key={`c${i}`} className="tmpl-exercise-row">
+                <span className="tmpl-ex-name tmpl-ex-name--cardio"><CardioIcon type={c.type} size={14} /> {displayActivityName(c.name)}</span>
+                <span className="tmpl-ex-sets">
+                  {[c.durationMin ? `${c.durationMin} min` : '', c.distanceKm ? `${+(c.distanceKm / 1.609344).toFixed(2)} mi` : ''].filter(Boolean).join(' · ') || 'Cardio'}
+                </span>
+              </div>
+            ))}
             {t.exercises.map((ex, i) => (
               <div key={i} className="tmpl-exercise-row">
                 <span className="tmpl-ex-name">{ex.name}</span>
@@ -1118,7 +1183,7 @@ export default function WorkoutsPage() {
   const [workoutDateTypes, setWorkoutDateTypes] = useState<Map<string, 'lift' | 'cardio' | 'both'>>(new Map())
   const [loaded,       setLoaded]       = useState(false)
   const [showActiveWorkout, setShowActiveWorkout] = useState(false)
-  const [activeWorkoutInitial, setActiveWorkoutInitial] = useState<{ title: string; exercises: WorkoutExerciseEntry[] } | null>(null)
+  const [activeWorkoutInitial, setActiveWorkoutInitial] = useState<{ title: string; exercises: WorkoutExerciseEntry[]; cardio?: TemplateCardio[] } | null>(null)
   const [copiedWorkout, setCopiedWorkout]  = useState<WorkoutSession | null>(null)
   const [profile, setProfile] = useState<ProfileData | null>(null)
   const [calendarKey,   setCalendarKey]   = useState(0)
@@ -1127,6 +1192,14 @@ export default function WorkoutsPage() {
   const [showCreateTemplate, setShowCreateTemplate] = useState(false)
   const [showCreateTemplateChooser, setShowCreateTemplateChooser] = useState(false)
   const [showDayExercisePicker, setShowDayExercisePicker] = useState(false)
+  // Weight/age/sex for cardio calorie estimates — refreshed when data syncs.
+  const [body, setBody] = useState<BodyStats | null>(null)
+  useEffect(() => {
+    const load = () => { getBodyStats().then(setBody).catch(() => {}) }
+    load()
+    window.addEventListener('jeevan-data-changed', load)
+    return () => window.removeEventListener('jeevan-data-changed', load)
+  }, [])
   const [streak, setStreak] = useState(0)
   const seeded = useRef(false)
 
@@ -1163,7 +1236,19 @@ export default function WorkoutsPage() {
 
   async function handlePasteDay(date: string) {
     if (!copiedWorkout) return
-    await saveWorkout({ ...copiedWorkout, date, id: undefined as unknown as string } as Parameters<typeof saveWorkout>[0])
+    // A copy is the user's own entry — it isn't the Apple Health workout it
+    // may have been copied from.
+    const { externalId: _x, source: _s, sourceName: _n, startTime: _t, ...rest } = copiedWorkout
+    void _x; void _s; void _n; void _t
+    const cardioEntries = copiedWorkout.cardioEntries?.map(({ externalId: _e, sourceName: _sn, startTime: _st, ...c }) => {
+      void _e; void _sn; void _st
+      return { ...c, source: 'Manual', caloriesSource: c.calories != null ? 'manual' as const : c.caloriesSource }
+    })
+    const imported = copiedWorkout.caloriesCalcMethod === 'imported'
+    await saveWorkout({
+      ...rest, date, id: undefined as unknown as string, cardioEntries,
+      ...(imported ? { caloriesCalcMethod: 'manual' as const, overrideCalories: copiedWorkout.estimatedCalories, estimatedCalories: undefined } : {}),
+    } as Parameters<typeof saveWorkout>[0])
     refreshCalendar()
     if (date === selectedDate) loadDay(date)
     else setSelectedDate(date)
@@ -1194,19 +1279,29 @@ export default function WorkoutsPage() {
   async function applyTemplate(t: WorkoutTemplate) {
     setShowTemplatePicker(false)
     const newExercises = t.exercises.map(ex => ({ ...ex, equipment: (ex as ExEntry).equipment ?? 'barbell' }))
-    const existingLift = dayWorkouts.find(w => w.type === 'lifting')
-    if (existingLift) {
-      const merged = await annotateExercises([...existingLift.exercises, ...newExercises])
-      await updateWorkout(existingLift.id, { exercises: merged })
+    const newCardio = (t.cardio ?? []).map(c => entryFromTemplate(c, body))
+    // Lifts join the day's lifting session; a cardio-only template joins
+    // whatever the day already has (rest days aside), so a day stays one card.
+    const isRest = (w: WorkoutSession) => w.type === 'cardio' && w.title === 'Rest Day'
+    const target = newExercises.length
+      ? dayWorkouts.find(w => w.type === 'lifting')
+      : dayWorkouts.find(w => !isRest(w) && !w.externalId)
+    if (target) {
+      const merged = newExercises.length ? await annotateExercises([...target.exercises, ...newExercises]) : target.exercises
+      const cardioEntries = [...(target.cardioEntries ?? []), ...newCardio]
+      await updateWorkout(target.id, {
+        exercises: merged, cardioEntries,
+        type: merged.some(e => !e.isBreak) ? 'lifting' : 'cardio',
+      })
     } else {
       const annotated = await annotateExercises(newExercises)
       await saveWorkout({
         date: selectedDate,
-        type: 'lifting',
+        type: annotated.length ? 'lifting' : 'cardio',
         title: t.name,
-        durationMin: 0,
+        durationMin: annotated.length ? 0 : Math.round(newCardio.reduce((n, c) => n + (c.durationMin || 0), 0)),
         exercises: annotated,
-        cardioEntries: [],
+        cardioEntries: newCardio,
       })
     }
     refreshCalendar()
@@ -1218,6 +1313,13 @@ export default function WorkoutsPage() {
   async function startDayWith(exercises: WorkoutExerciseEntry[]) {
     setShowDayExercisePicker(false)
     await saveWorkout({ date: selectedDate, type: 'lifting', title: 'Workout', durationMin: 0, exercises, cardioEntries: [] })
+    refreshCalendar()
+    loadDay(selectedDate)
+  }
+
+  async function startDayWithCardio(a: CardioActivity) {
+    setShowDayExercisePicker(false)
+    await saveWorkout({ date: selectedDate, type: 'cardio', cardioSubtype: a.id, title: a.name, durationMin: 0, exercises: [], cardioEntries: [withCalories(newCardioEntry(a), body)] })
     refreshCalendar()
     loadDay(selectedDate)
   }
@@ -1369,11 +1471,13 @@ export default function WorkoutsPage() {
                 canGoNext={canGoForward}
               />
 
+              {!isFutureDay && <DayActivityCard date={selectedDate} />}
+
               {/* Selected day */}
               <div className="day-section">
                 {dayWorkouts.length > 0 ? (
                   dayWorkouts.map(w => (
-                    <WorkoutCard key={w.id} w={w} prMap={prMap} exerciseNames={exerciseNames}
+                    <WorkoutCard key={w.id} w={w} prMap={prMap} exerciseNames={exerciseNames} body={body}
                       onDelete={() => handleDelete(w.id)}
                       onCopy={() => handleCopy(w)} />
                   ))
@@ -1397,6 +1501,7 @@ export default function WorkoutsPage() {
           {showDayExercisePicker && (
             <ExercisePicker
               onPick={name => void startDayWith([{ name, sets: [{ reps: 0, weightLbs: 0 }], equipment: 'barbell' } as WorkoutExerciseEntry])}
+              onPickCardio={a => void startDayWithCardio(a)}
               onAiExercises={parsed => void startDayWith(parsed.map(p => ({
                 name: p.name, sets: p.sets.map(st => ({ weightLbs: st.weightLbs, reps: st.reps })), equipment: 'barbell',
               }) as WorkoutExerciseEntry))}
@@ -1429,7 +1534,7 @@ export default function WorkoutsPage() {
                 onSaved={() => { setShowCreateTemplate(false); setShowTemplatePicker(true) }}
                 onUseOnce={data => {
                   setShowCreateTemplate(false)
-                  setActiveWorkoutInitial({ title: data.name, exercises: data.exercises })
+                  setActiveWorkoutInitial({ title: data.name, exercises: data.exercises, cardio: data.cardio })
                   setShowActiveWorkout(true)
                 }}
               />

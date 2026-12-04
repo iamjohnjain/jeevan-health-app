@@ -11,6 +11,7 @@ import Toast from '../components/Toast'
 import WeeklyWrapBanner from '../components/WeeklyWrapBanner'
 import WeeklyWrapCard from '../components/WeeklyWrapCard'
 import './Layout.css'
+import { installHealthWorkoutImport } from '../lib/healthWorkouts'
 
 export default function Layout() {
   const navigate = useNavigate()
@@ -45,6 +46,10 @@ export default function Layout() {
     document.addEventListener('visibilitychange', onVisible)
     return () => { clearTimeout(t); events.forEach(e => window.removeEventListener(e, resync)); document.removeEventListener('visibilitychange', onVisible) }
   }, [])
+
+  // Apple Health workouts (Apple Watch, Strava…) the iOS app hands over
+  // after each sync become sessions in Workouts.
+  useEffect(() => installHealthWorkoutImport(), [])
 
   // Remember when Apple Health last synced (native syncs don't write
   // sync_history), for the Apple Health page and Settings status.

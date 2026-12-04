@@ -751,7 +751,10 @@ a {
    that blends with the page, rainbow gradient border, no glass sweep/blur.
    Selected/active/primary states and lit elements keep their own fill.
    List generated from every rule that used the old grey 1px border. */
-:root:not([data-theme="light"]) { --bg-hollow: #0D0B11; }
+/* One surface for cards AND the tab bar: a lifted plum-charcoal (the same
+   tone as --bg-secondary) a step above the page, so cards read as surfaces
+   rather than holes and match the bar at the bottom. */
+:root:not([data-theme="light"]) { --bg-hollow: #15121A; }
 @media (prefers-color-scheme: dark), (prefers-color-scheme: no-preference) {
 :root:not([data-theme="light"]) :is(
   .add-exercise-btn,
@@ -1001,6 +1004,10 @@ a {
   .wge-macro-field,
   .wge-preview,
   .wpr-search,
+  .cardio-entry,
+  .ce-box,
+  .day-activity,
+  .tmpl-cardio-edit,
   .glass-row:not(.meal-empty--current):not(.meal-add-more-btn--current)
 ):not([class*="--active"]):not([class*="--on"]):not([class*="--selected"]):not([class*="--current"]):not([class*="--primary"]):not([class*="--done"]):not([aria-pressed="true"]):not([aria-selected="true"]):not(.active):not(.selected) {
   border: 1px solid transparent !important;
@@ -1014,4 +1021,21 @@ a {
 :root:not([data-theme="light"]) #root .goal-ring-card:not([class*="--active"]):not([class*="--on"]):not([class*="--selected"]):not([class*="--current"]):not([class*="--primary"]):not([class*="--done"]):not([aria-pressed="true"]):not([aria-selected="true"]):not(.active):not(.selected) {
   box-shadow: 0 0 26px -6px rgba(166,107,245,.6), 0 0 50px -16px rgba(251,138,76,.45) !important;
 }
+}
+
+
+/* ─── Tab bar: same surface + rainbow edge as the cards (dark mode) ─────── */
+@media (max-width: 900px) and (prefers-color-scheme: dark), (max-width: 900px) and (prefers-color-scheme: no-preference) {
+  :root:not([data-theme="light"]) .bottom-nav {
+    background: rgba(21, 18, 26, 0.86);
+    border-color: transparent;
+  }
+  :root:not([data-theme="light"]) .bottom-nav::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+    background: var(--gradient-ring);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
 }

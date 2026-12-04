@@ -151,6 +151,13 @@ final class SyncEngine {
             let (metrics, typeResults) = await healthKitManager.fetchSamplesWithStatus(since: since)
             guard stillValid() else { activity = .idle; return }
 
+            // Workouts ride along to the web app (which imports each one once
+            // and owns their cloud sync) — always a rolling 90 days, so a
+            // workout synced late from the watch or another app still lands.
+            let workoutStart = Calendar.current.date(byAdding: .day, value: -90, to: Date()) ?? Date()
+            let workouts = await healthKitManager.fetchWorkouts(since: workoutStart)
+            guard stillValid() else { activity = .idle; return }
+
             // Build and persist category results regardless of whether we have data to upload
             let categoryResults = buildCategoryResults(from: typeResults, metrics: metrics)
             syncState.categoryResults = categoryResults
@@ -162,7 +169,7 @@ final class SyncEngine {
                 : nil
 
             guard !metrics.isEmpty else {
-                markSuccess(uploadCount: 0, partialWarning: partialWarning, userId: userId, epoch: expectedEpoch)
+                markSuccess(uploadCount: 0, workouts: workouts, partialWarning: partialWarning, userId: userId, epoch: expectedEpoch)
                 return
             }
 
@@ -174,7 +181,7 @@ final class SyncEngine {
             let uploaded = try await upload(metrics, userId: userId, accessToken: accessToken, authManager: authManager, stillValid: stillValid)
             guard stillValid() else { activity = .idle; return }
 
-            markSuccess(uploadCount: uploaded, metrics: metrics, typeResults: typeResults, partialWarning: partialWarning, userId: userId, epoch: expectedEpoch)
+            markSuccess(uploadCount: uploaded, metrics: metrics, workouts: workouts, typeResults: typeResults, partialWarning: partialWarning, userId: userId, epoch: expectedEpoch)
         } catch SupabaseError.sessionExpired {
             guard stillValid() else { activity = .idle; return }
             syncState.lastError      = SupabaseError.sessionExpired.localizedDescription
@@ -243,6 +250,7 @@ final class SyncEngine {
     private func markSuccess(
         uploadCount: Int,
         metrics: [HealthMetric] = [],
+        workouts: [WorkoutRecord] = [],
         typeResults: [TypeFetchResult] = [],
         partialWarning: String? = nil,
         userId: String,
@@ -271,7 +279,7 @@ final class SyncEngine {
         NotificationCenter.default.post(
             name: .jeevanNativeSyncComplete,
             object: nil,
-            userInfo: ["metrics": metrics, "userId": userId, "epoch": epoch]
+            userInfo: ["metrics": metrics, "workouts": workouts, "userId": userId, "epoch": epoch]
         )
     }
 

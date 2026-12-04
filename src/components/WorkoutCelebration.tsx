@@ -1,9 +1,14 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence } from 'motion/react'
 import { toPng } from 'html-to-image'
-import { Download, Share2, Check, X } from 'lucide-react'
-import type { WorkoutSession } from '../db'
+import { Download, Share2, Check, X, Award, TrendingUp, TrendingDown, Flag, Trophy } from 'lucide-react'
+import type { WorkoutSession, CardioEntry } from '../db'
+import { sessionCalories } from '../lib/workoutCalories'
+import { displayActivityName, findCardio, fmtMinSec, activityFamily, cardioProgress, type ProgressNote, type PastCardio } from '../lib/cardio'
+import { getRecentWorkouts } from '../db/workoutStore'
+import CardioIcon from './icons/CardioIcon'
+import { useUnits } from '../hooks/useUnits'
 import Confetti from './Confetti'
 import AnimatedOverlay from './motion/AnimatedOverlay'
 import AnimatedSheet from './motion/AnimatedSheet'
@@ -49,6 +54,52 @@ export default function WorkoutCelebration({ session, onDone }: Props) {
   const totalSets = sets.length
   const totalVolume = sets.reduce((v, s) => v + s.weightLbs * s.reps, 0)
   const prExercises = session.exercises.filter(e => e.sets.some(s => s.isPR)).map(e => e.name)
+  // Stats that fit what was done: sets and volume for lifting; time,
+  // distance, pace and calories for cardio (heart rate only when a watch
+  // measured it); the most telling of each for a mix.
+  const { distance } = useUnits()
+  const unit: 'mi' | 'km' = distance === 'km' ? 'km' : 'mi'
+  const toUnit = (km: number) => (unit === 'mi' ? km / 1.609344 : km)
+  const cardio = session.cardioEntries ?? []
+  const km = cardio.reduce((n, c) => n + (c.distanceKm ?? 0), 0)
+  const cardioMin = cardio.reduce((n, c) => n + (c.durationMin || 0), 0)
+  const burn = sessionCalories(session)
+  const measuredHr = cardio.find(c => c.avgHeartRate && (c.caloriesSource === 'imported' || c.externalId))?.avgHeartRate
+  const fmtVolume = totalVolume >= 1000 ? `${(totalVolume / 1000).toFixed(1)}k` : totalVolume.toLocaleString()
+  const calStat = burn ? { val: burn.kcal.toLocaleString(), label: burn.measured ? 'Calories' : 'Cal · Est.' } : null
+  const stats: { val: string; label: string }[] = []
+  if (totalSets > 0) {
+    stats.push({ val: formatDuration(session.durationMin), label: 'Duration' }, { val: String(totalSets), label: 'Sets' })
+    stats.push(cardio.length && calStat ? calStat : { val: fmtVolume, label: 'lbs lifted' })
+  } else {
+    // The logged cardio time to the second; the session clock otherwise.
+    stats.push({ val: fmtMinSec(cardioMin > 0 ? cardioMin : session.durationMin), label: 'Time' })
+    if (km > 0) {
+      stats.push({ val: toUnit(km).toFixed(2), label: unit === 'mi' ? 'Miles' : 'Km' })
+      if (cardioMin > 0) stats.push({ val: fmtMinSec(cardioMin / toUnit(km)), label: `Pace /${unit}` })
+    }
+    if (calStat) stats.push(calStat)
+    if (measuredHr) stats.push({ val: String(measuredHr), label: 'Avg BPM' })
+  }
+
+  // How this compares with earlier sessions of the main activity.
+  const main: CardioEntry | undefined = [...cardio].sort((a, b) => (b.durationMin || 0) - (a.durationMin || 0))[0]
+  const [progress, setProgress] = useState<ProgressNote[] | null>(null)
+  useEffect(() => {
+    if (!main) return
+    let alive = true
+    getRecentWorkouts(400).then(all => {
+      const fam = activityFamily(main.type)
+      const past: PastCardio[] = all
+        .filter(w => w.id !== session.id)
+        .flatMap(w => (w.cardioEntries ?? [])
+          .filter(c => activityFamily(c.type) === fam && (c.durationMin > 0 || (c.distanceKm ?? 0) > 0))
+          .map(c => ({ date: w.date, durationMin: c.durationMin, distanceKm: c.distanceKm })))
+      if (alive) setProgress(cardioProgress(main, past, unit))
+    }).catch(() => {})
+    return () => { alive = false }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.id])
 
   async function captureCard(): Promise<Blob | null> {
     if (!cardRef.current) return null
@@ -104,30 +155,54 @@ export default function WorkoutCelebration({ session, onDone }: Props) {
       <AnimatedSheet className="wc-sheet">
         <div className="wc-card" ref={cardRef}>
           <div className="wc-card-header">
-            <span className="wc-card-title">{session.title}</span>
+            <span className="wc-card-title">{displayActivityName(session.title)}</span>
             <span className="wc-card-date">{formatDate(session.date)}</span>
           </div>
 
-          <div className="wc-card-stats">
-            <div className="wc-card-stat">
-              <span className="wc-card-stat-val">{formatDuration(session.durationMin)}</span>
-              <span className="wc-card-stat-label">Duration</span>
-            </div>
-            <div className="wc-card-stat">
-              <span className="wc-card-stat-val">{totalSets}</span>
-              <span className="wc-card-stat-label">Sets</span>
-            </div>
-            <div className="wc-card-stat">
-              <span className="wc-card-stat-val">
-                {totalVolume >= 1000 ? `${(totalVolume / 1000).toFixed(1)}k` : totalVolume.toLocaleString()}
-              </span>
-              <span className="wc-card-stat-label">lbs lifted</span>
-            </div>
+          <div className={`wc-card-stats ${stats.length > 3 ? 'wc-card-stats--grid' : ''}`}>
+            {stats.map(st => (
+              <div key={st.label} className="wc-card-stat">
+                <span className="wc-card-stat-val">{st.val}</span>
+                <span className="wc-card-stat-label">{st.label}</span>
+              </div>
+            ))}
           </div>
+
+          {(cardio.length > 1 || (cardio.length > 0 && totalSets > 0)) && (
+            <div className="wc-acts">
+              {cardio.map((c, i) => {
+                const d = c.distanceKm ? toUnit(c.distanceKm) : 0
+                return (
+                  <div key={i} className="wc-act">
+                    <span className="wc-act-icon"><CardioIcon type={c.type} size={15} /></span>
+                    <span className="wc-act-name">{displayActivityName(c.name || findCardio(c.type).name)}</span>
+                    <span className="wc-act-stats">
+                      {[c.durationMin ? fmtMinSec(c.durationMin) : '', d ? `${d.toFixed(2)} ${unit}` : '', d && c.durationMin ? `${fmtMinSec(c.durationMin / d)} /${unit}` : ''].filter(Boolean).join(' · ')}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {progress && progress.length > 0 && (
+            <div className="wc-progress">
+              <span className="wc-progress-label">Progress</span>
+              {progress.map((n, i) => {
+                const Icon = n.kind === 'best' ? Trophy : n.kind === 'down' ? TrendingDown : n.kind === 'first' ? Flag : TrendingUp
+                return (
+                  <div key={i} className={`wc-progress-row wc-progress-row--${n.kind}`}>
+                    <Icon size={14} aria-hidden="true" />
+                    <span>{n.text}</span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
 
           {prExercises.length > 0 && (
             <div className="wc-card-prs">
-              <span className="wc-card-prs-label">🏆 New PR</span>
+              <span className="wc-card-prs-label"><Award size={13} aria-hidden="true" /> New PR</span>
               <span className="wc-card-prs-list">
                 {prExercises.slice(0, 3).join(' · ')}
                 {prExercises.length > 3 ? ` +${prExercises.length - 3} more` : ''}
@@ -138,7 +213,7 @@ export default function WorkoutCelebration({ session, onDone }: Props) {
           <div className="wc-card-brand">Jeevan</div>
         </div>
 
-        <h2 className="wc-headline">Workout complete!</h2>
+        <h2 className="wc-headline">Workout Complete!</h2>
 
         <div className="wc-actions">
           <button className="wc-action-btn" onClick={() => handleDownload()} disabled={sharing}>

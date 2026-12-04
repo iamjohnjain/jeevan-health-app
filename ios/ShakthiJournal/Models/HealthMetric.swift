@@ -36,3 +36,27 @@ struct HealthMetric: Codable, Identifiable {
     /// ISO 8601 timestamp of when this sync ran
     let importedAt: String
 }
+
+/// One Apple Health workout (Apple Watch, or any app writing to Apple Health)
+/// as handed to the web app, which turns it into a Workouts session.
+///
+/// Field names must stay in sync with:
+///   src/lib/healthWorkouts.ts  →  NativeWorkout
+struct WorkoutRecord: Codable {
+    /// HKWorkout UUID — the web app imports each one once.
+    let id: String
+    /// HKWorkoutActivityType raw value (mapped to names in src/lib/cardio.ts).
+    let activityType: UInt
+    /// ISO 8601 start / end
+    let start: String
+    let end: String
+    let durationSec: Double
+    /// Active energy, kcal
+    let kcal: Double?
+    let distanceM: Double?
+    let avgHr: Double?
+    let maxHr: Double?
+    let indoor: Bool?
+    /// "Apple Watch", "Strava", …
+    let sourceName: String
+}

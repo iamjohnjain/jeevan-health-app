@@ -2,8 +2,11 @@ import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import {
-  Shield, ChevronRight, Smartphone, LayoutDashboard, Ruler, RefreshCw, Moon, Cloud, Heart, Bell,
+  Shield, ChevronRight, Smartphone, LayoutDashboard, Ruler, RefreshCw, Moon, Cloud, Heart, Bell, Flame,
 } from 'lucide-react'
+import { useCalorieBudget } from '../hooks/useCalorieBudget'
+import { localDateStr } from '../data/config'
+import '../components/DayActivityCard.css'
 import { useApp } from '../context/AppContext'
 import { useUnits } from '../hooks/useUnits'
 import { useTheme } from '../context/ThemeContext'
@@ -110,6 +113,7 @@ export default function Settings() {
   const { system, setSystem } = useUnits()
   const { theme, isExplicit, setTheme, clearTheme } = useTheme()
   const { goals } = useNutritionSettings()
+  const { countBurned, setCountBurned } = useCalorieBudget(localDateStr())
   const { status } = useSync()
   const navigate = useNavigate()
   const [showSetupConfirm, setShowSetupConfirm] = useState(false)
@@ -190,6 +194,17 @@ export default function Settings() {
             <span style={{ flexGrow: split.carbs, background: '#A66BF5' }} />
             <span style={{ flexGrow: split.fat, background: '#5B7FFF' }} />
           </div>
+          <button type="button" role="switch" aria-checked={countBurned} className="jset-switch-row"
+            onClick={() => setCountBurned(!countBurned)}>
+            <Tile icon={Flame} />
+            <span className="jset-switch-text">
+              <span className="jset-row-label">Count Workout Calories</span>
+              <span className="jset-row-desc">{countBurned
+                ? 'Calories burned in workouts are added to that day’s calorie target.'
+                : 'Off — workouts never change your calorie target.'}</span>
+            </span>
+            <span className={`day-switch ${countBurned ? 'day-switch--on' : ''}`} aria-hidden="true"><span /></span>
+          </button>
           <button type="button" className="jset-cta" onClick={() => navigate('/nutrition?goals=1')}>
             Adjust Targets
           </button>

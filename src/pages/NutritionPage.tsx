@@ -41,6 +41,7 @@ import { useRingConfig, SCHEMES } from '../lib/ringConfig'
 import { findMemoryMatch, rememberMeal, imageSignature, type FoodMemory } from '../lib/foodMemory'
 import { milestoneToCelebrate, milestoneMessage } from '../lib/streaks'
 import { getSetting, setSetting } from '../db/index'
+import { useCalorieBudget } from '../hooks/useCalorieBudget'
 import './NutritionPage.css'
 
 function todayStr() { return localDateStr() }
@@ -1407,6 +1408,7 @@ export default function NutritionPage() {
   const [streak,         setStreak]         = useState(0)
   const [weekLogged,     setWeekLogged]     = useState<Set<string>>(new Set())
   const [viewDate,       setViewDate]       = useState(todayStr)
+  const calorieBudget = useCalorieBudget(viewDate)
   const realToday = todayStr()
   const date = viewDate
   const isToday = date === realToday
@@ -1499,7 +1501,9 @@ export default function NutritionPage() {
     setShowModal(true)
   }
 
-  const calPct = goals.calories > 0 ? Math.min(100, Math.round(totals.calories / goals.calories * 100)) : 0
+  // Workout calories only raise the target when the user turned that on.
+  const calGoal = goals.calories + calorieBudget.bonus
+  const calPct = calGoal > 0 ? Math.min(100, Math.round(totals.calories / calGoal * 100)) : 0
   const calRingGlowing = useGlowOnFill(calPct)
 
   if (!loaded) return null
@@ -1574,7 +1578,8 @@ export default function NutritionPage() {
           </svg>
           <div className="calorie-ring-text">
             <div className="calorie-ring-value">{Math.round(totals.calories)}</div>
-            <div className="calorie-ring-label">/ {goals.calories} cal</div>
+            <div className="calorie-ring-label">/ {calGoal} cal</div>
+            {calorieBudget.bonus > 0 && <div className="calorie-ring-burn">+{calorieBudget.bonus} burned</div>}
           </div>
         </div>
 

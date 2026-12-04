@@ -248,7 +248,8 @@
 .ww-take-points li { position: relative; padding-left: 18px; line-height: 1.45; }
 .ww-take-points li::before {
   content: ''; position: absolute; left: 2px; top: .55em; width: 7px; height: 7px; border-radius: 50%;
-  background: var(--gradient-ring); box-shadow: 0 0 6px rgba(166,107,245,.6);
+  background: linear-gradient(135deg, #FB8A4C 20%, #A66BF5 52%, #5B7FFF 84%);
+  box-shadow: -2px -1px 6px -1px rgba(251, 138, 76, .65), 2px 1px 7px -1px rgba(91, 127, 255, .7);
 }
 .ww-card-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 12px; }
 .ww-card-stat { min-width: 0; }

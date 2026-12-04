@@ -586,8 +586,16 @@ export async function seedExerciseLibraryIfEmpty(): Promise<void> {
     has been seeded in a fresh session. */
 export async function getAllExerciseNames(): Promise<string[]> {
   const entries = await getExerciseLibrary()
-  if (entries.length > 0) return entries.map(e => e.name)
-  return DEFAULT_EXERCISES.map(e => e.name)
+  const names = entries.length > 0 ? entries.map(e => e.name) : DEFAULT_EXERCISES.map(e => e.name)
+  // The library can hold the same name twice (seeded on two devices, then
+  // synced) — every picker and autocomplete should list it once.
+  const seen = new Set<string>()
+  return names.filter(n => {
+    const k = n.trim().toLowerCase().replace(/\s+/g, ' ')
+    if (!k || seen.has(k)) return false
+    seen.add(k)
+    return true
+  })
 }
 
 /** Title-cases a free-typed exercise name ("incline db press" -> "Incline

@@ -1019,3 +1019,7 @@
   -webkit-mask-composite: xor; mask-composite: exclude;
 }
 .nutrition-trend-card.glass-surface::after { display: none; }
+.calorie-ring-burn {
+  margin-top: 2px; font-size: 10px; font-weight: 700;
+  background: var(--gradient-brand); -webkit-background-clip: text; background-clip: text; color: transparent;
+}

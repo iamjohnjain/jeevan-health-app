@@ -2,13 +2,19 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import {
   X, Plus, Check, ChevronDown,
-  Dumbbell, RotateCcw, Flame, Camera, Mic, Loader2, Play, Pause, Lightbulb,
+  Dumbbell, RotateCcw, Flame, Camera, Mic, Loader2, Play, Pause, Lightbulb, HeartPulse,
 } from 'lucide-react'
+import { CARDIO_ACTIVITIES, findCardio, isCardioName, type CardioActivity } from '../lib/cardio'
+import CardioIcon from '../components/icons/CardioIcon'
+import ExerciseIcon from '../components/icons/ExerciseIcon'
 import { saveWorkout, getLastExercisePerformance, getLastSessionSets, EXERCISE_LIBRARY, WORKOUT_TYPES } from '../db/workoutStore'
 import { coachNextSet } from '../lib/setCoach'
 import SetRpeButton from '../components/SetRpeButton'
 import { getAllExerciseNames, capitalizeExerciseName, rememberCustomExercise } from '../db/trainingStore'
-import type { WorkoutSession, WorkoutExerciseEntry, ExerciseSet } from '../db'
+import type { WorkoutSession, WorkoutExerciseEntry, ExerciseSet, CardioEntry, TemplateCardio } from '../db'
+import CardioEntryRow from '../components/CardioEntryRow'
+import { getBodyStats } from '../lib/workoutCalories'
+import { newCardioEntry, withCalories, entryFromTemplate, type BodyStats } from '../lib/cardio'
 import { useRestTimer } from '../hooks/useRestTimer'
 import type { ProfileData } from '../db/profileStore'
 import { parseWorkoutDescription, analyzeWorkoutPhoto } from '../lib/aiWorkoutParser'
@@ -45,7 +51,7 @@ interface Props {
       "Start" instead of silently falling back to the untimed flat-edit
       view. Sets start un-done regardless of what's in the template — the
       user still has to actually perform and check off each one. */
-  initial?: { title: string; exercises: WorkoutExerciseEntry[] }
+  initial?: { title: string; exercises: WorkoutExerciseEntry[]; cardio?: TemplateCardio[] }
 }
 
 function toActiveExercises(entries: WorkoutExerciseEntry[]): ActiveExercise[] {
@@ -85,25 +91,43 @@ function formatTime(s: number): string {
 
 const FALLBACK_NAMES: string[] = EXERCISE_LIBRARY.map(e => e.name)
 
-const CARDIO_EXERCISE_NAMES: string[] = [
-  'Running', 'Treadmill', 'Walking', 'Cycling', 'Stationary Bike',
-  'Rowing', 'Swimming', 'Elliptical', 'Stairmaster', 'Jump Rope',
-  'HIIT Intervals', 'Hiking',
-]
+/** Case-insensitive dedupe that keeps the first spelling seen. */
+function uniqueNames(names: string[]): string[] {
+  const seen = new Set<string>()
+  return names.filter(n => {
+    const k = n.trim().toLowerCase().replace(/\s+/g, ' ')
+    if (!k || seen.has(k)) return false
+    seen.add(k)
+    return true
+  })
+}
 
-export function ExercisePicker({ onPick, onAiExercises, onClose, mode = 'lifting' }: {
+export function ExercisePicker({ onPick, onPickCardio, onAiExercises, onClose, mode = 'lifting' }: {
   onPick: (name: string) => void
+  /** When given, a Strength / Cardio switch appears and cardio & sports
+      picks come here instead of becoming weight × reps exercises. */
+  onPickCardio?: (activity: CardioActivity) => void
   onAiExercises: (exercises: ParsedExercise[]) => void
   onClose: () => void
+  /** Which side of the switch opens first. */
   mode?: 'lifting' | 'cardio'
 }) {
   const [q, setQ] = useState('')
+  const [tab, setTab] = useState<'lifting' | 'cardio'>(onPickCardio ? mode : 'lifting')
+  const cardioTab = tab === 'cardio' && !!onPickCardio
   // Starts from the static fallback so the list isn't empty for the one
   // frame before the full (seeded + any custom-remembered) library loads.
   const [allNames, setAllNames] = useState<string[]>(FALLBACK_NAMES)
-  useEffect(() => { if (mode === 'lifting') getAllExerciseNames().then(setAllNames) }, [mode])
-  const baseNames = mode === 'cardio' ? CARDIO_EXERCISE_NAMES : allNames
-  const filtered  = baseNames.filter(n => n.toLowerCase().includes(q.toLowerCase())).slice(0, 20)
+  useEffect(() => { getAllExerciseNames().then(setAllNames) }, [])
+  // Lifts only: cardio names typed into an old cardio session were saved to
+  // the lift library — they belong on the Cardio side now.
+  const strengthNames = useMemo(() => uniqueNames(allNames).filter(n => !isCardioName(n)), [allNames])
+  const ql = q.trim().toLowerCase()
+  const filtered = strengthNames.filter(n => n.toLowerCase().includes(ql)).slice(0, 80)
+  const cardioHits = CARDIO_ACTIVITIES.filter(a => !ql || a.name.toLowerCase().includes(ql) || a.aliases?.some(al => al.includes(ql)))
+  const exact = cardioTab
+    ? cardioHits.some(a => a.name.toLowerCase() === ql)
+    : strengthNames.some(n => n.toLowerCase() === ql)
   // No auto-focus on open — the keyboard should only appear once the user
   // actually taps the search field, not the instant this sheet opens.
   const ref = useRef<HTMLInputElement>(null)
@@ -153,14 +177,27 @@ export function ExercisePicker({ onPick, onAiExercises, onClose, mode = 'lifting
   return createPortal(
     <div className="aw-picker-overlay" onClick={onClose}>
       <div className="aw-picker" onClick={e => e.stopPropagation()}>
+        {onPickCardio && (
+          <div className="aw-picker-tabs" role="tablist" aria-label="Exercise type">
+            <button type="button" role="tab" aria-selected={!cardioTab}
+              className={`aw-picker-tab ${!cardioTab ? 'aw-picker-tab--on' : ''}`} onClick={() => setTab('lifting')}>
+              <Dumbbell size={15} aria-hidden="true" /> Strength
+            </button>
+            <button type="button" role="tab" aria-selected={cardioTab}
+              className={`aw-picker-tab ${cardioTab ? 'aw-picker-tab--on' : ''}`} onClick={() => setTab('cardio')}>
+              <HeartPulse size={15} aria-hidden="true" /> Cardio &amp; Sports
+            </button>
+          </div>
+        )}
         <div className="aw-picker-search">
           <input
             ref={ref}
             value={q}
             onChange={e => setQ(e.target.value)}
-            placeholder="Search exercises…"
+            placeholder={cardioTab ? 'Search cardio & sports…' : 'Search exercises…'}
             className="aw-picker-input"
           />
+          {!cardioTab && (
           <button
             className="aw-picker-ai-btn"
             onClick={() => setShowCamera(true)}
@@ -169,7 +206,8 @@ export function ExercisePicker({ onPick, onAiExercises, onClose, mode = 'lifting
           >
             <Camera size={15} />
           </button>
-          {speechSupported && (
+          )}
+          {speechSupported && !cardioTab && (
             <button
               className={`aw-picker-ai-btn ${listening ? 'aw-picker-ai-btn--active' : ''}`}
               onClick={() => { setDictating(true); toggleListening() }}
@@ -206,13 +244,23 @@ export function ExercisePicker({ onPick, onAiExercises, onClose, mode = 'lifting
         {aiNote && <p className="aw-picker-ai-note">{aiNote}</p>}
 
         <div className="aw-picker-list">
-          {filtered.map(name => (
+          {cardioTab ? cardioHits.map(a => (
+            <button key={a.id} className="aw-picker-item" onClick={() => { onPickCardio!(a); onClose() }}>
+              <span className="aw-picker-icon"><CardioIcon type={a.id} size={18} /></span>
+              {a.name}
+            </button>
+          )) : filtered.map(name => (
             <button key={name} className="aw-picker-item" onClick={() => { onPick(name); onClose() }}>
+              <span className="aw-picker-icon"><ExerciseIcon name={name} size={18} /></span>
               {name}
             </button>
           ))}
-          {q.trim() && !baseNames.includes(q.trim()) && (
-            <button className="aw-picker-item aw-picker-item--custom" onClick={() => { onPick(capitalizeExerciseName(q)); onClose() }}>
+          {q.trim() && !exact && (
+            <button className="aw-picker-item aw-picker-item--custom" onClick={() => {
+              if (cardioTab) onPickCardio!(findCardio(capitalizeExerciseName(q)))
+              else onPick(capitalizeExerciseName(q))
+              onClose()
+            }}>
               <Plus size={12} /> Add "{q.trim()}"
             </button>
           )}
@@ -414,6 +462,13 @@ export default function ActiveWorkout({ prMap, profile, onFinish, onClose, initi
   const elapsed = useElapsedTimer(timerPaused)
   const [showTypeMenu, setShowTypeMenu] = useState(false)
   const [saving,       setSaving]       = useState(false)
+  // Cardio & sports in this session — time, distance, calories, HR.
+  const [body, setBody] = useState<BodyStats | null>(null)
+  const [cardio, setCardio] = useState<CardioEntry[]>(() => (initial?.cardio ?? []).map(c => entryFromTemplate(c, null)))
+  useEffect(() => {
+    getBodyStats().then(b => { setBody(b); setCardio(prev => prev.map(e => withCalories(e, b))) }).catch(() => {})
+  }, [])
+  const hasAnything = exercises.length > 0 || cardio.length > 0
 
   const { restSecs, start: startRest, stop: stopRest } = useRestTimer(
     () => { /* timer done — could vibrate or beep */ }
@@ -528,13 +583,24 @@ export default function ActiveWorkout({ prMap, profile, onFinish, onClose, initi
         }),
       }))
 
+    // A lone cardio activity with no time typed in lasted as long as the
+    // session clock; entries left completely blank aren't saved.
+    const elapsedMin = Math.round(elapsed / 60)
+    let finalCardio = cardio
+    if (saved.length === 0 && cardio.length === 1 && !cardio[0].durationMin && elapsedMin > 0) {
+      finalCardio = [withCalories({ ...cardio[0], durationMin: elapsedMin }, body)]
+    }
+    finalCardio = finalCardio.filter(c => c.durationMin > 0 || (c.distanceKm ?? 0) > 0 || (c.calories ?? 0) > 0)
+
     const session: Omit<WorkoutSession, 'id' | 'createdAt' | 'updatedAt'> = {
       date: todayStr,
-      type: workoutType,
-      title: title.trim() || (workoutType === 'lifting' ? 'Lifting session' : 'Cardio session'),
-      durationMin: Math.round(elapsed / 60),
+      type: saved.length || !finalCardio.length ? 'lifting' : 'cardio',
+      ...(saved.length === 0 && finalCardio[0] ? { cardioSubtype: finalCardio[0].type } : {}),
+      title: title.trim() || (saved.length ? 'Lifting Session' : finalCardio.length === 1 ? (finalCardio[0].name ?? 'Cardio Session') : 'Cardio Session'),
+      // Logged after the fact, the clock can be shorter than the cardio itself.
+      durationMin: Math.max(elapsedMin, Math.round(finalCardio.reduce((n, c) => n + (c.durationMin || 0), 0))),
       exercises: saved,
-      cardioEntries: [],
+      cardioEntries: finalCardio,
     }
 
     const result = await saveWorkout(session as WorkoutSession)
@@ -592,7 +658,7 @@ export default function ActiveWorkout({ prMap, profile, onFinish, onClose, initi
           <button
             className="aw-close-btn"
             onClick={() => {
-              if (exercises.length > 0 && !window.confirm('Discard this workout? Logged sets will be lost.')) return
+              if (hasAnything && !window.confirm('Discard this workout? Everything logged will be lost.')) return
               onClose()
             }}
             aria-label="Close"
@@ -606,7 +672,7 @@ export default function ActiveWorkout({ prMap, profile, onFinish, onClose, initi
           className="aw-title-input"
           value={title}
           onChange={e => setTitle(e.target.value)}
-          placeholder={workoutType === 'lifting' ? 'Lifting session' : 'Cardio session'}
+          placeholder={exercises.length === 0 && cardio.length === 1 ? (cardio[0].name ?? 'Cardio Session') : workoutType === 'lifting' ? 'Lifting Session' : 'Cardio Session'}
         />
 
         {/* ── Rest timer banner ── */}
@@ -620,9 +686,11 @@ export default function ActiveWorkout({ prMap, profile, onFinish, onClose, initi
 
         {/* ── Exercise list ── */}
         <div className="aw-exercises">
-          {exercises.length === 0 ? (
+          {!hasAnything ? (
             <div className="aw-empty">
-              <p>Tap "Add Exercise" to start tracking sets in real time.</p>
+              <p>{workoutType === 'cardio'
+                ? 'Tap "Add Exercise" and pick a cardio activity or sport — log time, distance and calories as you go.'
+                : 'Tap "Add Exercise" to start tracking sets in real time. Cardio and sports are on the Cardio side.'}</p>
             </div>
           ) : (
             exercises.map((ex, i) => (
@@ -637,6 +705,11 @@ export default function ActiveWorkout({ prMap, profile, onFinish, onClose, initi
               />
             ))
           )}
+          {cardio.map((c, i) => (
+            <CardioEntryRow key={`cardio-${i}`} entry={c} body={body}
+              onChange={upd => setCardio(prev => prev.map((x, j) => (j === i ? upd : x)))}
+              onRemove={() => setCardio(prev => prev.filter((_, j) => j !== i))} />
+          ))}
         </div>
 
         {/* ── Footer actions ── */}
@@ -647,7 +720,7 @@ export default function ActiveWorkout({ prMap, profile, onFinish, onClose, initi
           <button
             className="aw-finish-btn"
             onClick={() => void handleConfirmFinish()}
-            disabled={exercises.length === 0 || saving}
+            disabled={!hasAnything || saving}
           >
             {saving ? 'Saving…' : 'Finish'}
           </button>
@@ -658,7 +731,12 @@ export default function ActiveWorkout({ prMap, profile, onFinish, onClose, initi
       {showPicker && (
         <ExercisePicker
           mode={workoutType}
-          onPick={addExercise}
+          onPick={name => { if (cardio.length === 0) setWorkoutType('lifting'); void addExercise(name) }}
+          onPickCardio={a => {
+            // The header follows what's actually in the session.
+            if (exercises.length === 0) setWorkoutType('cardio')
+            setCardio(prev => [...prev, withCalories(newCardioEntry(a), body)])
+          }}
           onAiExercises={addExercisesWithSets}
           onClose={() => setShowPicker(false)}
         />

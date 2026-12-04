@@ -74,14 +74,23 @@ export interface WorkoutExerciseEntry {
 }
 
 export interface CardioEntry {
-  type: string              // 'run' | 'walk' | 'cycle' | 'stairmaster' | 'hiit' | 'swim' | 'sport'
+  type: string              // activity id from src/lib/cardio.ts ('running', 'stairmaster', 'tennis'…)
+  /** Display name — "Outdoor Run", "Tennis"; falls back to the activity's name. */
+  name?: string
   durationMin: number
   distanceKm?: number
   paceMinPerKm?: number
   avgHeartRate?: number
+  maxHeartRate?: number
+  /** Active calories (resting burn excluded). */
   calories?: number
   caloriesSource?: 'heart-rate' | 'distance' | 'imported' | 'manual' | 'estimated'
   source: string            // 'Apple Health' | 'Strava' | 'Manual' | 'Mock'
+  /** Device/app that recorded it, e.g. "Apple Watch". */
+  sourceName?: string
+  /** HealthKit workout this entry came from ("hk:<uuid>") — never re-imported. */
+  externalId?: string
+  startTime?: string        // ISO
 }
 
 export interface WorkoutSession {
@@ -103,6 +112,15 @@ export interface WorkoutSession {
   caloriesCalcMethod?: 'met' | 'heart-rate' | 'distance' | 'imported' | 'manual'
   caloriesConfidence?: 'high' | 'medium' | 'low'
   caloriesSource?: string
+  /** 'apple_health' when the session came from (or was linked to) an
+      Apple Health workout. */
+  source?: 'manual' | 'apple_health'
+  /** HealthKit workout behind this session ("hk:<uuid>") — never re-imported. */
+  externalId?: string
+  /** Device/app that recorded it, e.g. "Apple Watch". */
+  sourceName?: string
+  avgHeartRate?: number
+  startTime?: string        // ISO
   createdAt: string
   updatedAt: string
 }
@@ -190,8 +208,17 @@ export interface WorkoutTemplate {
   group?: string
   /** Position in the group's rotation (1-based). */
   groupOrder?: number
+  /** Cardio to do as part of this workout (e.g. 15 min StairMaster). */
+  cardio?: TemplateCardio[]
   createdAt: string
   updatedAt: string
+}
+
+export interface TemplateCardio {
+  type: string          // activity id (src/lib/cardio.ts)
+  name: string
+  durationMin?: number
+  distanceKm?: number
 }
 
 // 'side' stays valid (not removed) purely for existing saved photos from

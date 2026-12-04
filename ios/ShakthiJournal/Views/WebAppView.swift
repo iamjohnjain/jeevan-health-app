@@ -692,6 +692,25 @@ struct WebAppView: UIViewRepresentable {
                 return true
             }
 
+            // Apple Health workouts → the web app's Workouts tab. Queued on
+            // `window` first so a page still loading picks them up on mount.
+            let workouts = (note.userInfo?["workouts"] as? [WorkoutRecord]) ?? []
+            if !workouts.isEmpty,
+               let wData = try? JSONEncoder().encode(workouts),
+               let wJSON = String(data: wData, encoding: .utf8) {
+                let workoutScript = """
+                (function() {
+                  if (window.location.origin !== "\(TrustedWebOrigin.productionURL.absoluteString)") { return; }
+                  window.__jeevanPendingWorkouts = (window.__jeevanPendingWorkouts || []).concat(\(wJSON));
+                  window.dispatchEvent(new CustomEvent('native-health-workouts'));
+                })();
+                """
+                DispatchQueue.main.async {
+                    guard revalidated() else { return }
+                    wv.evaluateJavaScript(workoutScript)
+                }
+            }
+
             guard !metrics.isEmpty else {
                 DispatchQueue.main.async {
                     guard revalidated() else { return }

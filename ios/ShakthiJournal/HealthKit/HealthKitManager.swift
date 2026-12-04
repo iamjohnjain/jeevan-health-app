@@ -53,11 +53,33 @@ final class HealthKitManager {
         (HKCategoryType(.sleepAnalysis),            "sleepHours",        "Sleep"),
     ]
 
+    /// Read only for workouts: the workouts themselves, plus the heart-rate
+    /// and distance types their per-workout statistics come from.
+    private static let workoutReadTypes: [HKObjectType] = [
+        HKObjectType.workoutType(),
+        HKQuantityType(.heartRate),
+        HKQuantityType(.distanceWalkingRunning),
+        HKQuantityType(.distanceCycling),
+        HKQuantityType(.distanceSwimming),
+    ]
+
     // Types we will READ (derived from typeDescriptors — always in sync)
     private var typesToRead: Set<HKObjectType> {
         var result = Set<HKObjectType>()
         for desc in Self.typeDescriptors { result.insert(desc.hkType) }
+        for t in Self.workoutReadTypes { result.insert(t) }
         return result
+    }
+
+    /// Bumped whenever new read types are added. A user who connected Apple
+    /// Health before that is asked once (only for the new types — HealthKit
+    /// skips types they already answered) instead of never seeing them.
+    static let authVersion = 2
+    var needsAuthUpgrade: Bool {
+        hasRequestedAuth && UserDefaults.standard.integer(forKey: "healthKitAuthVersion") < Self.authVersion
+    }
+    private func markAuthCurrent() {
+        UserDefaults.standard.set(Self.authVersion, forKey: "healthKitAuthVersion")
     }
 
     // Read-only in v1 — no write/share request. Previously this requested
@@ -90,6 +112,7 @@ final class HealthKitManager {
             try await store.requestAuthorization(toShare: typesToShare, read: typesToRead)
             UserDefaults.standard.set(true, forKey: "healthKitAuthRequested")
             hasRequestedAuth = true
+            markAuthCurrent()
         } catch {
             authError = error.localizedDescription
         }
@@ -107,6 +130,7 @@ final class HealthKitManager {
             try await store.requestAuthorization(toShare: typesToShare, read: typesToRead)
             UserDefaults.standard.set(true, forKey: "healthKitAuthRequested")
             hasRequestedAuth = true
+            markAuthCurrent()
         } catch {
             authError = error.localizedDescription
         }
@@ -208,6 +232,66 @@ final class HealthKitManager {
 
         let metrics = HealthKitMapper.map(samples: samplesDict)
         return (metrics, typeResults)
+    }
+
+    // MARK: - Workouts
+
+    /// Every workout in Apple Health that started on or after `startDate` —
+    /// Apple Watch workouts and anything other apps (Strava, Peloton…) wrote.
+    /// Never throws: no permission or no data both come back as [].
+    func fetchWorkouts(since startDate: Date) async -> [WorkoutRecord] {
+        guard isAvailable else { return [] }
+        let predicate = HKQuery.predicateForSamples(withStart: startDate, end: Date(), options: .strictStartDate)
+        do {
+            let samples = try await querySamples(type: HKObjectType.workoutType(), predicate: predicate)
+            return samples.compactMap { $0 as? HKWorkout }.map(Self.record(for:))
+        } catch {
+            print("[HealthKitManager] workouts unavailable: \(error.localizedDescription)")
+            return []
+        }
+    }
+
+    private static let isoFormatter: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f
+    }()
+
+    private static func record(for w: HKWorkout) -> WorkoutRecord {
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        let hr = w.statistics(for: HKQuantityType(.heartRate))
+        var kcal = w.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie())
+        if kcal == nil { kcal = legacyEnergy(w) }
+        let distanceTypes: [HKQuantityTypeIdentifier] = [.distanceWalkingRunning, .distanceCycling, .distanceSwimming]
+        var meters = distanceTypes.lazy
+            .compactMap { w.statistics(for: HKQuantityType($0))?.sumQuantity()?.doubleValue(for: .meter()) }
+            .first(where: { $0 > 0 })
+        if meters == nil { meters = legacyDistance(w) }
+        let product = w.sourceRevision.productType ?? ""
+        return WorkoutRecord(
+            id: w.uuid.uuidString,
+            activityType: w.workoutActivityType.rawValue,
+            start: isoFormatter.string(from: w.startDate),
+            end: isoFormatter.string(from: w.endDate),
+            durationSec: w.duration,
+            kcal: kcal,
+            distanceM: meters,
+            avgHr: hr?.averageQuantity()?.doubleValue(for: bpm),
+            maxHr: hr?.maximumQuantity()?.doubleValue(for: bpm),
+            indoor: w.metadata?[HKMetadataKeyIndoorWorkout] as? Bool,
+            sourceName: product.hasPrefix("Watch") ? "Apple Watch" : w.sourceRevision.source.name
+        )
+    }
+
+    /// Workouts other apps saved with the older API carry totals instead of
+    /// per-type statistics.
+    @available(iOS, deprecated: 18.0)
+    private static func legacyEnergy(_ w: HKWorkout) -> Double? {
+        w.totalEnergyBurned?.doubleValue(for: .kilocalorie())
+    }
+    @available(iOS, deprecated: 18.0)
+    private static func legacyDistance(_ w: HKWorkout) -> Double? {
+        w.totalDistance?.doubleValue(for: .meter())
     }
 
     // MARK: - Private helpers

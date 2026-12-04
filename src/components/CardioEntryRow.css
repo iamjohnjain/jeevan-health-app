@@ -1,0 +1,80 @@
+/* Cardio / sport entry inside a workout card */
+.cardio-entry {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 12px; border-radius: 14px;
+  background: var(--bg-tertiary); border: 1px solid var(--border);
+}
+.cardio-entry-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cardio-entry-icon {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 34px; height: 34px; border-radius: 11px; color: #fff;
+  background: var(--gradient-brand);
+  box-shadow: 0 6px 16px -8px rgba(166, 107, 245, .8);
+}
+.cardio-entry-name {
+  flex: 1; min-width: 0; font-size: 16px; font-weight: 700; color: var(--text-primary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cardio-src {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  font-size: 11px; font-weight: 600; color: var(--text-secondary);
+  padding: 3px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+.cardio-entry-remove {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 32px; height: 32px; margin: -4px -4px -4px 0; border: 0; border-radius: 10px;
+  background: none; color: var(--text-tertiary); cursor: pointer;
+}
+
+/* Time · Distance · Pace (or Time · Calories) */
+.cardio-entry-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cardio-entry-fields--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ce-box {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-height: 58px; padding: 6px 6px 7px; border-radius: 12px; box-sizing: border-box;
+  background: var(--bg-secondary); border: 1px solid var(--border); cursor: text;
+}
+.ce-box input {
+  width: 100%; min-width: 0; border: 0; background: none; outline: none; padding: 0;
+  font: inherit; font-size: 19px; font-weight: 800; color: var(--text-primary);
+  text-align: center; font-variant-numeric: tabular-nums; line-height: 1.25;
+}
+.ce-box input::placeholder { color: var(--text-tertiary); font-weight: 700; }
+.ce-box:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, #A66BF5 60%, transparent); }
+.ce-box-lbl {
+  font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--text-tertiary); white-space: nowrap;
+}
+.ce-minsec { display: flex; align-items: baseline; justify-content: center; width: 100%; }
+.ce-minsec input { flex: 1 1 0; }
+.ce-minsec input:first-child { text-align: right; }
+.ce-minsec input:last-child { text-align: left; }
+.ce-colon { flex: none; font-size: 19px; font-weight: 800; color: var(--text-secondary); padding: 0 1px; }
+.ce-box--off { opacity: .55; cursor: default; }
+.ce-box--off input { pointer-events: none; }
+
+/* Calories, measured/estimated tag, watch heart rate */
+.cardio-entry-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 28px; }
+.ce-inline {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; min-height: 32px;
+  border-radius: 999px; color: #FB8A4C; cursor: text; box-sizing: border-box;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+.ce-inline input {
+  width: 46px; border: 0; background: none; outline: none; padding: 0;
+  font: inherit; font-size: 15px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums;
+}
+.ce-inline-unit { font-size: 12px; font-weight: 600; color: var(--text-tertiary); }
+.cardio-cal-tag {
+  font-size: 11px; font-weight: 700; letter-spacing: .02em;
+  color: var(--text-tertiary); padding: 3px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+.cardio-cal-tag.is-measured { color: #fff; background: var(--gradient-brand); }
+.cardio-hr {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 5px;
+  font-size: 15px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums;
+}
+.cardio-hr svg { color: #F47C86; }
+.cardio-hr-unit { font-size: 11px; font-weight: 600; color: var(--text-tertiary); }

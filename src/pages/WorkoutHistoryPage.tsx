@@ -13,6 +13,7 @@ import WorkoutsSubNav from '../components/WorkoutsSubNav'
 import MuscleHeatmapSection from '../components/MuscleHeatmapSection'
 import './WorkoutsPage.css'
 import './WorkoutHistoryPage.css'
+import { displayActivityName } from '../lib/cardio'
 
 const MONTH_NAMES = [
   'January','February','March','April','May','June',
@@ -99,7 +100,7 @@ function WorkoutDetailModal({ workout, onClose }: { workout: WorkoutSession; onC
         <div className="wkh-detail-scroll">
         <div className="wkh-detail-header">
           <div>
-            <h2>{workout.title || workoutTypeLabel(workout)}</h2>
+            <h2>{displayActivityName(workout.title || workoutTypeLabel(workout))}</h2>
             <p>{formatDate(workout.date)}{workout.durationMin ? ` · ${workout.durationMin}min` : ''}</p>
           </div>
           <button className="wkh-detail-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
@@ -284,7 +285,7 @@ export default function WorkoutHistoryPage() {
                     <button key={w.id} className="workout-history-card glass-row" onClick={() => setSelectedWorkout(w)}>
                       <span className="workout-history-emoji">{workoutEmoji(w)}</span>
                       <div className="workout-history-info">
-                        <span className="workout-history-name">{w.title || workoutTypeLabel(w)}</span>
+                        <span className="workout-history-name">{displayActivityName(w.title || workoutTypeLabel(w))}</span>
                         <span className="workout-history-meta">
                           {workoutTypeLabel(w)}
                           {w.durationMin ? ` · ${w.durationMin}min` : ''}
