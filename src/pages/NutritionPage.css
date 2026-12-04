@@ -971,3 +971,51 @@
   :root:not([data-theme="light"]) .nutrition-summary[data-press-plain]:active .macro-bar-header * { color: #fff !important; }
 }
 :root[data-theme="dark"] .nutrition-summary[data-press-plain]:active .macro-bar-header * { color: #fff !important; }
+
+/* ─── Meal rows: only the current meal is lit ─────────────────────────────
+   Off-hours rows are hollow — just the brand gradient border, no fill or
+   sweep — so the eye lands on the one meal that matters right now. */
+.meal-empty:not(.meal-empty--current),
+.meal-add-more-btn:not(.meal-add-more-btn--current) {
+  background: none;
+  border-color: transparent;
+}
+.meal-empty:not(.meal-empty--current)::before,
+.meal-add-more-btn:not(.meal-add-more-btn--current)::before {
+  inset: 0; animation: none; mix-blend-mode: normal;
+  border-radius: inherit; padding: 1px;
+  background: var(--gradient-ring); opacity: .85;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.meal-empty { min-height: 48px; border-radius: 14px; gap: 10px; font-size: 14px; }
+.meal-empty-label { flex: 1; text-align: left; }
+.meal-empty--current {
+  color: var(--text-primary); font-weight: 600;
+  background-image:
+    linear-gradient(115deg, rgba(251,138,76,.20), rgba(166,107,245,.18) 55%, rgba(91,127,255,.20)),
+    linear-gradient(var(--bg-card), var(--bg-card)),
+    var(--gradient-ring);
+  background-clip: padding-box, padding-box, border-box;
+  box-shadow: 0 0 22px -4px rgba(166,107,245,.55), 0 0 40px -12px rgba(251,138,76,.4);
+}
+/* "Same as yesterday" — a quiet text link, not another dashed box */
+.meal-repeat {
+  border: none; padding: 8px 4px 0; margin-top: 2px;
+  color: var(--text-secondary); font-weight: 500;
+}
+.meal-repeat .lucide { color: var(--purple); }
+
+/* Calorie trend card — same lit treatment as the current meal row:
+   gradient tint, rainbow border, soft orange/purple glow, glowing line. */
+.nutrition-trend-card.glass-surface {
+  border: 1px solid transparent; border-radius: 18px;
+  background-image:
+    linear-gradient(115deg, rgba(251,138,76,.14), rgba(166,107,245,.12) 55%, rgba(91,127,255,.14)),
+    linear-gradient(var(--bg-card), var(--bg-card)),
+    var(--gradient-ring);
+  background-origin: border-box;
+  background-clip: padding-box, padding-box, border-box;
+  box-shadow: 0 0 22px -4px rgba(166,107,245,.5), 0 0 40px -12px rgba(251,138,76,.35);
+}
+.nutrition-trend-card svg { filter: drop-shadow(0 0 6px rgba(166,107,245,.55)); overflow: visible; }

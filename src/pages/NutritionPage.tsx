@@ -1671,7 +1671,7 @@ export default function NutritionPage() {
                   className={`meal-empty glass-row ${isCurrentMealTime ? 'meal-empty--current' : ''}`}
                   onClick={() => openAdd(id)}
                 >
-                  <Plus size={13} /> Add {mealLabel}
+                  <Plus size={15} aria-hidden="true" /> <span className="meal-empty-label">Add {mealLabel}</span>
                 </button>
                 {(() => {
                   const prev = yesterday.filter(y => y.mealType === id)
