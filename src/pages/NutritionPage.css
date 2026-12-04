@@ -1006,16 +1006,16 @@
 }
 .meal-repeat .lucide { color: var(--purple); }
 
-/* Calorie trend card — same lit treatment as the current meal row:
-   gradient tint, rainbow border, soft orange/purple glow, glowing line. */
+/* Calorie trend card — hollow like the off-hours meal rows: page
+   background shows through, just the rainbow border. */
 .nutrition-trend-card.glass-surface {
-  border: 1px solid transparent; border-radius: 18px;
-  background-image:
-    linear-gradient(115deg, rgba(251,138,76,.14), rgba(166,107,245,.12) 55%, rgba(91,127,255,.14)),
-    linear-gradient(var(--bg-card), var(--bg-card)),
-    var(--gradient-ring);
-  background-origin: border-box;
-  background-clip: padding-box, padding-box, border-box;
-  box-shadow: 0 0 22px -4px rgba(166,107,245,.5), 0 0 40px -12px rgba(251,138,76,.35);
+  position: relative; background: none; border: none;
+  border-radius: 18px; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
 }
-.nutrition-trend-card svg { filter: drop-shadow(0 0 6px rgba(166,107,245,.55)); overflow: visible; }
+.nutrition-trend-card.glass-surface::before {
+  content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; padding: 1px;
+  background: var(--gradient-ring); opacity: .85; pointer-events: none; animation: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.nutrition-trend-card.glass-surface::after { display: none; }
