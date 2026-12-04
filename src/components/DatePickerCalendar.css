@@ -111,3 +111,14 @@
 .dp-today-link:hover {
   background: var(--bg-card-hover);
 }
+
+/* Daily Goals rings drawn around a day's number. */
+.dp-cell { position: relative; }
+.dp-rings { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); pointer-events: none; }
+.dp-ring-track { stroke: rgba(255, 255, 255, 0.12); }
+[data-theme="light"] .dp-ring-track { stroke: rgba(0, 0, 0, 0.10); }
+.dp-cell--rings .dp-cell-num { position: relative; font-size: 12px; }
+.dp-cell--rings.dp-cell--selected { background: none; }
+.dp-cell--rings.dp-cell--selected::before {
+  content: ''; position: absolute; inset: 30%; border-radius: 50%; background: var(--gradient-brand);
+}

@@ -20,6 +20,8 @@ import { CardMenu } from '../components/CardMenu'
 import QuickWeightModal from '../components/QuickWeightModal'
 import FirstDayEditModal from '../components/FirstDayEditModal'
 import DatePickerCalendar from '../components/DatePickerCalendar'
+import { getDayRings } from '../lib/calendarRings'
+import { useRingConfig, type RingId } from '../lib/ringConfig'
 import { AvatarDisplay } from '../components/Avatar'
 import { SkeletonSection } from '../components/Skeleton'
 import PullToRefresh from '../components/PullToRefresh'
@@ -344,6 +346,8 @@ export default function Dashboard() {
   const [ownedDevices, setOwnedDevices] = useState<DeviceId[] | null>(null)
   const [showDatePicker, setShowDatePicker] = useState(false)
   const [markedDates, setMarkedDates] = useState<Set<string>>(new Set())
+  const [dayRingData, setDayRingData] = useState<Map<string, Record<RingId, number>>>(new Map())
+  const ringCfg = useRingConfig()
 
   useEffect(() => {
     getProfile().then(p => {
@@ -367,6 +371,7 @@ export default function Dashboard() {
     Promise.all([getImportedDates(), getAllLogDates()]).then(([imported, logged]) => {
       setMarkedDates(new Set([...imported, ...logged]))
     })
+    getDayRings(nutritionGoals.calories ?? 0).then(setDayRingData)
   }, [showDatePicker])
 
   const isEmpty   = dataSource === 'mock' && !mockMode
@@ -459,6 +464,12 @@ export default function Dashboard() {
         <DatePickerCalendar
           value={viewDate}
           markedDates={markedDates}
+          dayRings={d => {
+            const r = dayRingData.get(d)
+            if (!r) return undefined
+            return ringCfg.order.filter(id => !ringCfg.hidden.includes(id))
+              .map(id => ({ id, pct: r[id], scheme: ringCfg.schemes[id] }))
+          }}
           maxDate={todayDateStr()}
           onChange={setViewDate}
           onClose={() => setShowDatePicker(false)}

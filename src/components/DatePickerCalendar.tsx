@@ -4,7 +4,41 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useScrollLock } from '../hooks/useScrollLock'
 import { useSwipeToClose } from '../hooks/useSwipeToClose'
 import { localDateStr } from '../data/config'
+import { SCHEMES, type RingId, type SchemeId } from '../lib/ringConfig'
 import './DatePickerCalendar.css'
+
+export interface DayRing { id: RingId; pct: number; scheme: SchemeId }
+
+/** Mini concentric Daily Goals rings around a day number: rings that moved
+    fill in their colour; rings that didn't stay as a grey track. */
+function MiniRings({ rings }: { rings: DayRing[] }) {
+  const geo = rings.length >= 3 ? [19, 15.5, 12] : rings.length === 2 ? [19, 15.5] : [19]
+  const C = (r: number) => 2 * Math.PI * r
+  return (
+    <svg className="dp-rings" viewBox="0 0 44 44" aria-hidden="true">
+      <defs>
+        {rings.map(r => (
+          <linearGradient key={r.id} id={`dp-ring-${r.id}`} x1="0" y1="0" x2="0" y2="1">
+            {SCHEMES[r.scheme].stops.map((c, i) => <stop key={i} offset={i / 2} stopColor={c} />)}
+          </linearGradient>
+        ))}
+      </defs>
+      {rings.map((r, i) => {
+        const rad = geo[i]
+        if (rad == null) return null
+        return (
+          <g key={r.id} transform="rotate(-90 22 22)">
+            <circle cx="22" cy="22" r={rad} fill="none" className="dp-ring-track" strokeWidth="2.6" />
+            {r.pct > 0 && (
+              <circle cx="22" cy="22" r={rad} fill="none" stroke={`url(#dp-ring-${r.id})`} strokeWidth="2.6"
+                strokeLinecap="round" strokeDasharray={`${Math.max(r.pct, 0.04) * C(rad)} ${C(rad)}`} />
+            )}
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
 
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const MONTH_FMT = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
@@ -19,7 +53,7 @@ function toDateStr(d: Date): string {
  * dot so a glance at the month shows coverage, not just the one day
  * being viewed.
  */
-export default function DatePickerCalendar({ value, markedDates, minDate, maxDate, onChange, onClose, dotBackground }: {
+export default function DatePickerCalendar({ value, markedDates, minDate, maxDate, onChange, onClose, dotBackground, dayRings }: {
   value: string
   markedDates: Set<string>
   /** Disables any date before this — used for future-only pickers (a
@@ -35,6 +69,8 @@ export default function DatePickerCalendar({ value, markedDates, minDate, maxDat
       the default green dot (via CSS) when omitted or returning undefined
       for a given date. */
   dotBackground?: (date: string) => string | undefined
+  /** When given, days with data show the Daily Goals rings instead of a dot. */
+  dayRings?: (date: string) => DayRing[] | undefined
 }) {
   const [pressing, setPressing] = useState<string | null>(null)
   const [viewMonth, setViewMonth] = useState(() => {
@@ -104,10 +140,11 @@ export default function DatePickerCalendar({ value, markedDates, minDate, maxDat
               const isSelected = pressing ? cell.dateStr === pressing : cell.dateStr === value
               const isMarked = markedDates.has(cell.dateStr)
               const isToday = cell.dateStr === realToday
+              const rings = dayRings?.(cell.dateStr)
               return (
                 <button
                   key={i}
-                  className={`dp-cell ${isSelected ? 'dp-cell--selected' : ''} ${isToday && !isSelected ? 'dp-cell--today' : ''}`}
+                  className={`dp-cell ${rings ? 'dp-cell--rings' : ''} ${isSelected ? 'dp-cell--selected' : ''} ${isToday && !isSelected ? 'dp-cell--today' : ''}`}
                   disabled={isOutOfRange}
                   data-no-press-glow
                   onPointerDown={() => setPressing(cell.dateStr)}
@@ -116,8 +153,9 @@ export default function DatePickerCalendar({ value, markedDates, minDate, maxDat
                   onPointerLeave={() => setPressing(p => (p === cell.dateStr ? null : p))}
                   onClick={() => pick(cell.dateStr)}
                 >
+                  {rings && <MiniRings rings={rings} />}
                   <span className="dp-cell-num">{cell.day}</span>
-                  {isMarked && (
+                  {isMarked && !dayRings && (
                     <span
                       className="dp-cell-dot"
                       style={dotBackground ? { background: dotBackground(cell.dateStr) } : undefined}
