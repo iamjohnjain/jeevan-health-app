@@ -17,6 +17,14 @@ export const SCHEMES = {
   rose:     { name: 'Rose',     stops: ['#F47C86', '#E06FB8', '#A66BF5'] },
   ember:    { name: 'Ember',    stops: ['#FFB36B', '#FB8A4C', '#F47C86'] },
   ocean:    { name: 'Ocean',    stops: ['#8B7CF8', '#5B7FFF', '#4FA3FF'] },
+  lagoon:   { name: 'Lagoon',   stops: ['#3FE0D0', '#22B8CF', '#3B82F6'] },
+  mint:     { name: 'Mint',     stops: ['#A7F3D0', '#34D399', '#10B981'] },
+  lime:     { name: 'Lime',     stops: ['#E2F562', '#A3E635', '#4ADE80'] },
+  gold:     { name: 'Gold',     stops: ['#FDE68A', '#FBBF24', '#F59E0B'] },
+  crimson:  { name: 'Crimson',  stops: ['#FF6B6B', '#EF4444', '#B91C3C'] },
+  berry:    { name: 'Berry',    stops: ['#F472B6', '#DB2777', '#9D174D'] },
+  aurora:   { name: 'Aurora',   stops: ['#4ADE80', '#22D3EE', '#A78BFA'] },
+  steel:    { name: 'Steel',    stops: ['#A8B4C8', '#7385A3', '#4B5C7A'] },
 } as const
 export type SchemeId = keyof typeof SCHEMES
 export const SCHEME_IDS = Object.keys(SCHEMES) as SchemeId[]
