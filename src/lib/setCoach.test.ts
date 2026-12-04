@@ -71,6 +71,7 @@ describe('helpers', () => {
   })
   it('explains RPE in reps-in-reserve terms', () => {
     expect(rpeMeaning(8)).toBe('2 reps left')
-    expect(rpeMeaning(10)).toMatch(/Max/)
+    expect(rpeMeaning(10)).toMatch(/All-out/)
+    expect(rpeMeaning(11)).toMatch(/Failed/)
   })
 })

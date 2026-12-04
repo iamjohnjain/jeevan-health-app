@@ -87,3 +87,11 @@
   border-left: 1px solid var(--border);
   border-right: 1px solid var(--border);
 }
+
+/* Double-tap-to-type field, laid over the highlighted row. */
+.wheel-picker-type {
+  position: absolute; left: 6px; right: 6px; width: calc(100% - 12px);
+  border: 1.5px solid var(--purple); border-radius: 9px; background: var(--bg-elevated);
+  color: var(--text-primary); font-size: 17px; font-weight: 700; text-align: center;
+  font-variant-numeric: tabular-nums; z-index: 2; box-shadow: 0 0 0 4px rgba(166,107,245,.18);
+}

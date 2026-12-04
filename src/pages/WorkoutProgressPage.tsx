@@ -1,9 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Search, TrendingUp, Award, Camera, Info, X, Dumbbell, ChevronRight } from 'lucide-react'
-import { getExerciseHistory, getExerciseLibrary } from '../db/trainingStore'
+import { Search, TrendingUp, Award, Camera, Info, X, Dumbbell, ChevronRight, ChevronLeft } from 'lucide-react'
+import { getExerciseHistory, getExerciseLibrary, getExerciseGroups } from '../db/trainingStore'
+import type { ExerciseGroupSummary } from '../db/trainingStore'
 import type { ExerciseHistory } from '../db/trainingStore'
-import { getAllTimePRDetails } from '../db/workoutStore'
-import type { ExercisePRDetails } from '../db/workoutStore'
 import SubNav from '../components/WorkoutsSubNav'
 import CheckInsSection from './ProgressCheckIns'
 import { PhotoLockButton, PhotoLockGate } from '../components/PhotoLock'
@@ -20,6 +19,7 @@ const EQ_DASH: Record<string, string | undefined> = {
 }
 const EQ_ORDER = ['barbell', 'dumbbell', 'machine', 'cable', 'smith', 'bodyweight', 'other']
 const SHORT_DATE = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
+const fmtVol = (v: number) => v >= 10000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toLocaleString()
 const fmtShort = (d: string) => SHORT_DATE.format(new Date(d + 'T12:00:00'))
 
 type SetPt = { date: string; eq: string; reps: number; w: number; e1rm: number }
@@ -41,15 +41,15 @@ function collectSets(history: ExerciseHistory) {
 
 /** One line chart. Drag (or tap, or ←/→ when focused) to scrub between
     sessions; the scrub position is shared with the other chart. */
-function LiftChart({ data, metric, active, idx, setIdx, height, title }: {
-  data: ReturnType<typeof collectSets>; metric: Metric; active: string | null
+function LiftChart({ data, metric, hidden, idx, setIdx, height, title }: {
+  data: ReturnType<typeof collectSets>; metric: Metric; hidden: Set<string>
   idx: number; setIdx: (i: number) => void; height: number; title: string
 }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const dragging = useRef(false)
   const { sets, dates, eqs } = data
   const val = (p: SetPt) => metric === 'weight' ? p.w : p.e1rm
-  const shown = (eq: string) => !active || active === eq
+  const shown = (eq: string) => !hidden.has(eq)
   const visible = sets.filter(p => shown(p.eq))
   const lines = eqs.filter(shown).map(eq => ({
     eq,
@@ -132,42 +132,58 @@ function LiftChart({ data, metric, active, idx, setIdx, height, title }: {
 function ProgressCharts({ history }: { history: ExerciseHistory }) {
   const data = collectSets(history)
   const [idx, setIdx] = useState(data.dates.length - 1)
-  const [active, setActive] = useState<string | null>(null)
+  const [hidden, setHidden] = useState<Set<string>>(new Set())
   if (!data.sets.length) return null
   const sel = data.dates[Math.min(idx, data.dates.length - 1)]
-  const daySets = data.sets.filter(p => p.date === sel && (!active || p.eq === active))
-  const top = daySets.reduce((m, p) => p.w > m.w ? p : m, daySets[0] ?? data.sets[0])
-  const bestE = Math.max(0, ...daySets.map(p => p.e1rm))
+  const daySets = data.sets.filter(p => p.date === sel && !hidden.has(p.eq))
+  const byEq = data.eqs.filter(eq => !hidden.has(eq)).map(eq => ({ eq, sets: daySets.filter(p => p.eq === eq) })).filter(g => g.sets.length)
+  function toggle(eq: string) {
+    setHidden(h => {
+      const n = new Set(h)
+      if (n.has(eq)) n.delete(eq)
+      else if (data.eqs.length - n.size > 1) n.add(eq) // always keep one visible
+      return n
+    })
+  }
   return (
     <div className="wpr-charts">
       <div className="wpr-scrub-readout" aria-live="polite">
-        <div className="wpr-scrub-head">
-          <span className="wpr-scrub-date">{fmtShort(sel)}</span>
-          <span className="wpr-scrub-top"><strong>{top.w}</strong> lb × {top.reps}</span>
-        </div>
-        <div className="wpr-scrub-sets">
-          {daySets.map((p, i) => (
-            <span key={i} className={`wpr-set-chip ${p === top ? 'is-top' : ''}`}>
-              <span className="wpr-legend-dot" style={{ background: EQ_COLOR[p.eq] }} />{p.w} × {p.reps}
-            </span>
-          ))}
-        </div>
-        <span className="wpr-scrub-est">Est. 1RM {bestE} lb</span>
+        <span className="wpr-scrub-date">{fmtShort(sel)}</span>
+        {byEq.length === 0 && <span className="wpr-scrub-est">Nothing logged for the shown equipment this day</span>}
+        {byEq.map(g => {
+          const top = g.sets.reduce((m, p) => p.w > m.w ? p : m, g.sets[0])
+          return (
+            <div key={g.eq} className="wpr-scrub-variant">
+              <div className="wpr-scrub-head">
+                <span className="wpr-scrub-eq">
+                  <svg width="18" height="8" aria-hidden="true"><line x1="1" y1="4" x2="17" y2="4" stroke={EQ_COLOR[g.eq]} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={EQ_DASH[g.eq]} /></svg>
+                  {g.eq === 'other' ? 'Other' : EQUIPMENT_LABEL[g.eq as EquipmentId]}
+                </span>
+                <span className="wpr-scrub-top"><strong>{top.w}</strong> lb × {top.reps}</span>
+              </div>
+              <div className="wpr-scrub-sets">
+                {g.sets.map((p, i) => (
+                  <span key={i} className={`wpr-set-chip ${p === top ? 'is-top' : ''}`}>{p.w} × {p.reps}</span>
+                ))}
+              </div>
+            </div>
+          )
+        })}
       </div>
-      <LiftChart data={data} metric="weight" active={active} idx={idx} setIdx={setIdx} height={190} title="Weight lifted · heaviest set" />
-      <LiftChart data={data} metric="e1rm" active={active} idx={idx} setIdx={setIdx} height={120} title="Estimated 1RM · Epley" />
+      <LiftChart data={data} metric="weight" hidden={hidden} idx={idx} setIdx={setIdx} height={190} title="Weight Lifted · Heaviest Set" />
+      <LiftChart data={data} metric="e1rm" hidden={hidden} idx={idx} setIdx={setIdx} height={110} title="Estimated 1RM · Epley" />
       {data.eqs.length > 1 && (
-        <div className="wpr-chart-legend">
+        <div className="wpr-chart-legend" role="group" aria-label="Show equipment">
           {data.eqs.map(eq => (
-            <button key={eq} aria-pressed={active === eq} className={`wpr-legend-chip ${active === eq ? 'is-on' : ''} ${active && active !== eq ? 'is-dim' : ''}`}
-              onClick={() => setActive(a => a === eq ? null : eq)}>
+            <button key={eq} aria-pressed={!hidden.has(eq)} className={`wpr-legend-chip ${!hidden.has(eq) ? 'is-on' : 'is-dim'}`}
+              onClick={() => toggle(eq)}>
               <svg width="18" height="8" aria-hidden="true"><line x1="1" y1="4" x2="17" y2="4" stroke={EQ_COLOR[eq]} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={EQ_DASH[eq]} /></svg>
               {eq === 'other' ? 'Other' : EQUIPMENT_LABEL[eq as EquipmentId]}
             </button>
           ))}
         </div>
       )}
-      <p className="wpr-chart-hint">Drag across a chart to see each session's sets</p>
+      <p className="wpr-chart-hint">Drag across a chart to see each session · tap a tag to show or hide it</p>
     </div>
   )
 }
@@ -175,6 +191,7 @@ function ProgressCharts({ history }: { history: ExerciseHistory }) {
 function HistoryCard({ history }: { history: ExerciseHistory }) {
   const all = collectSets(history).sets
   const heaviest = all.reduce<SetPt | undefined>((m, p) => !m || p.w > m.w || (p.w === m.w && p.reps > m.reps) ? p : m, undefined)
+  const bestDay = history.sessions.reduce<{ date: string; volume: number } | null>((m, s) => !m || s.volume > m.volume ? { date: s.date, volume: s.volume } : m, null)
   const lastDate = all.length ? all[all.length - 1].date : undefined
   const lastTop = all.filter(p => p.date === lastDate).reduce<SetPt | undefined>((m, p) => !m || p.w > m.w ? p : m, undefined)
   return (
@@ -199,9 +216,9 @@ function HistoryCard({ history }: { history: ExerciseHistory }) {
           {lastTop && <span className="wpr-stat-sub">× {lastTop.reps} · {fmtShort(lastTop.date)}</span>}
         </div>
         <div className="wpr-stat">
-          <span className="wpr-stat-label">Est. 1RM</span>
-          <span className="wpr-stat-value wpr-stat-value--muted">{history.allTimePR || '—'}<small> lb</small></span>
-          <span className="wpr-stat-sub">Estimate</span>
+          <span className="wpr-stat-label">Best Day</span>
+          <span className="wpr-stat-value">{bestDay ? fmtVol(bestDay.volume) : '—'}<small> lb</small></span>
+          <span className="wpr-stat-sub">{bestDay ? `Volume · ${fmtShort(bestDay.date)}` : ''}</span>
         </div>
       </div>
 
@@ -229,7 +246,7 @@ function PrTrackingSection() {
   // the heaviest weight actually lifted regardless of reps — two different
   // "best," heaviest-e1RM first — "the number one priority is seeing my
   // 1-rep max whenever I see this tab", not an empty search prompt.
-  const [allPRs, setAllPRs] = useState<(ExercisePRDetails & { name: string })[] | null>(null)
+  const [allPRs, setAllPRs] = useState<ExerciseGroupSummary[] | null>(null)
   const [showE1rmInfo, setShowE1rmInfo] = useState(false)
   const infoRef = useRef<HTMLDivElement>(null)
 
@@ -243,8 +260,7 @@ function PrTrackingSection() {
   }, [showE1rmInfo])
 
   const loadAllPRs = useCallback(async () => {
-    const prs = await getAllTimePRDetails()
-    setAllPRs(Array.from(prs.entries()).map(([name, d]) => ({ name, ...d })).sort((a, b) => b.bestE1RM - a.bestE1RM))
+    setAllPRs(await getExerciseGroups())
   }, [])
 
   useEffect(() => {
@@ -306,7 +322,7 @@ function PrTrackingSection() {
           </div>
         ) : (
           <>
-            <button className="wpr-back-to-all" onClick={backToAll}>← All workouts</button>
+            <button className="wpr-back-to-all" onClick={backToAll}><ChevronLeft size={16} aria-hidden="true" /> All Workouts</button>
             <HistoryCard history={history} />
           </>
         )
@@ -337,16 +353,19 @@ function PrTrackingSection() {
               <p>Log a workout to start tracking your 1-rep max estimates here.</p>
             </div>
           ) : (
-            allPRs.map(({ name, bestE1RM, heaviestWeightLbs }) => (
+            allPRs.map(({ name, heaviestWeightLbs, heaviestReps, bestDayVolume, variants }) => (
               <button key={name} className="wpr-all-list-row" onClick={() => handleSelect(name)}
-                aria-label={`${name}: heaviest ${heaviestWeightLbs || 'none'} lb, estimated 1RM ${bestE1RM || 'none'} lb`}>
+                aria-label={`${name}: heaviest ${heaviestWeightLbs} lb for ${heaviestReps}, best day volume ${bestDayVolume} lb`}>
                 <span className="wpr-row-icon" aria-hidden="true"><Dumbbell size={16} /></span>
                 <span className="wpr-row-main">
                   <span className="wpr-all-list-name">{name}</span>
-                  <span className="wpr-row-sub">Est. 1RM {bestE1RM > 0 ? `${bestE1RM} lb` : '—'}</span>
+                  <span className="wpr-row-sub">
+                    Best day {fmtVol(bestDayVolume)} lb
+                    {variants.length > 1 && <> · {variants.map(v => v === 'other' ? 'Other' : EQUIPMENT_LABEL[v as EquipmentId]).join(', ')}</>}
+                  </span>
                 </span>
                 <span className="wpr-row-weight">
-                  <strong>{heaviestWeightLbs > 0 ? heaviestWeightLbs : '—'}</strong><small> lb</small>
+                  <strong>{heaviestWeightLbs}</strong><small> lb × {heaviestReps}</small>
                 </span>
                 <ChevronRight size={16} className="wpr-row-chev" aria-hidden="true" />
               </button>

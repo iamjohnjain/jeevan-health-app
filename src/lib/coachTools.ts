@@ -531,7 +531,7 @@ export async function execGetHealthContext() {
     workouts: {
       // Read alongside recent[].exercises[].sets[].rpe / .note (both optional —
       // many sets won't have them; that's normal, don't nag about it).
-      rpeGuide: 'Per-set RPE is the user\'s own effort rating on a reps-in-reserve scale: 10 = nothing left, 9 = 1 rep left, 8 = 2 left, 7 = 3 left, 6 = easy. Progression is the goal but keep it realistic: RPE ≤ 8 on a top set means there is room to add a small amount (one plate step / a rep); RPE 9–9.5 means hold the weight and own it before adding; RPE 10 means back off ~5%. Any note mentioning pain, tweaks or injury overrides progression — suggest lighter work or a swap and to stop if it persists. Quote their own notes back when relevant.',
+      rpeGuide: 'Per-set RPE is the user\'s own effort rating on a reps-in-reserve scale: 11 = FAILED a rep (back off ~10%), 10 = all-out but completed, 9 = 1 rep left, 8 = 2 left, 7 = 3 left, 6 = 4 left, 5 = easy (5+ left). Treat each set\'s free-text note as first-class input for the next set\'s weight and reps (e.g. form breaking, grip, felt easy, fatigue). Progression is the goal but keep it realistic: RPE ≤ 8 on a top set means there is room to add a small amount (one plate step / a rep); RPE 9–9.5 means hold the weight and own it before adding; RPE 10 means back off ~5%. Any note mentioning pain, tweaks or injury overrides progression — suggest lighter work or a swap and to stop if it persists. Quote their own notes back when relevant.',
       currentStreak: workoutStreak,
       recent: recentWorkouts.map(w => ({
         date: w.date,

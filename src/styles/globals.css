@@ -406,8 +406,11 @@ button:not(:disabled):active,
 [role="button"]:not([aria-disabled="true"]):active {
   transform: scale(0.97);
 }
-button:not(:disabled):not([data-no-press-glow]):active::after,
-[role="button"]:not([aria-disabled="true"]):not([data-no-press-glow]):active::after {
+/* Bare text buttons: fade instead of a boxed ring. */
+[data-press-bare]:active { opacity: .55; transform: none !important; }
+[data-press-bare] { transition: opacity .12s ease; }
+button:not(:disabled):not([data-no-press-glow]):not([data-press-bare]):active::after,
+[role="button"]:not([aria-disabled="true"]):not([data-no-press-glow]):not([data-press-bare]):active::after {
   content: '';
   position: absolute;
   inset: -2px;
@@ -473,9 +476,8 @@ a {
 /* ─── Focus rings (keyboard nav + accessibility) ──────────────────────────── */
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--purple);
   outline-offset: 2px;
-  border-radius: 4px;
 }
 
 /* Suppress ring on mouse click (shown on keyboard nav only) */

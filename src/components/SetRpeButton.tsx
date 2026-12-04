@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Gauge } from 'lucide-react'
-import { RPE_OPTIONS, rpeMeaning } from '../lib/setCoach'
+import { RPE_LEVELS, rpeLabel } from '../lib/setCoach'
 import { useScrollLock } from '../hooks/useScrollLock'
 import './SetRpeButton.css'
 
@@ -23,9 +23,9 @@ export default function SetRpeButton({ rpe, note, setLabel, onChange }: Props) {
         type="button"
         className={`rpe-chip ${has ? 'rpe-chip--set' : ''}`}
         onClick={() => setOpen(true)}
-        aria-label={rpe != null ? `RPE ${rpe}${note ? ', has note' : ''}. Edit` : 'Add RPE and note'}
+        aria-label={rpe != null ? `Effort: ${rpeLabel(rpe)}${note ? ', has note' : ''}. Edit` : 'Rate effort and add a note'}
       >
-        {rpe != null ? <>@{rpe}</> : <><Gauge size={12} />RPE</>}
+        {rpe != null ? <>{rpeLabel(rpe)}</> : <><Gauge size={12} />Effort</>}
         {note?.trim() && <span className="rpe-chip-dot" aria-hidden="true" />}
       </button>
       {open && (
@@ -37,7 +37,7 @@ export default function SetRpeButton({ rpe, note, setLabel, onChange }: Props) {
   )
 }
 
-function RpeSheet({ rpe, note, setLabel, onSave, onClose }: {
+function RpeSheet({ rpe, note, onSave, onClose }: {
   rpe?: number; note?: string; setLabel: string
   onSave: (p: { rpe?: number; note?: string }) => void
   onClose: () => void
@@ -48,27 +48,31 @@ function RpeSheet({ rpe, note, setLabel, onSave, onClose }: {
 
   return createPortal(
     <div className="rpe-overlay" onClick={onClose}>
-      <div className="rpe-sheet" role="dialog" aria-label={`How hard was ${setLabel}?`} onClick={e => e.stopPropagation()}>
+      <div className="rpe-sheet" role="dialog" aria-label="How Hard Was This Set?" onClick={e => e.stopPropagation()}>
         <div className="rpe-grabber" />
         <div className="rpe-head">
-          <span className="rpe-title">How hard was {setLabel}?</span>
-          <span className="rpe-sub">Optional — helps tailor your next set</span>
+          <span className="rpe-title">How Hard Was This Set?</span>
+          <span className="rpe-sub">This information will help tailor your next set.</span>
         </div>
 
-        <div className="rpe-grid" role="radiogroup" aria-label="RPE">
-          {RPE_OPTIONS.map(o => (
-            <button key={o} type="button" role="radio" aria-checked={value === o}
-              className={`rpe-opt ${value === o ? 'rpe-opt--on' : ''}`}
-              onClick={() => setValue(v => (v === o ? undefined : o))}>
-              {o}
+        <div className="rpe-scale" role="radiogroup" aria-label="Effort">
+          {RPE_LEVELS.map(o => (
+            <button key={o.value} type="button" role="radio" aria-checked={value === o.value}
+              className={`rpe-level rpe-level--${o.tone} ${value === o.value ? 'is-on' : ''}`}
+              onClick={() => setValue(v => (v === o.value ? undefined : o.value))}>
+              <span className="rpe-level-bar" aria-hidden="true" />
+              <span className="rpe-level-text">
+                <span className="rpe-level-label">{o.label}</span>
+                <span className="rpe-level-detail">{o.detail}</span>
+              </span>
+              <span className="rpe-level-num" aria-hidden="true">{o.value === 11 ? '✕' : o.value}</span>
             </button>
           ))}
         </div>
-        <p className="rpe-meaning">{value != null ? `RPE ${value} · ${rpeMeaning(value)}` : 'RPE 10 = nothing left · RPE 8 = about 2 reps left'}</p>
 
-        <label className="rpe-note-label" htmlFor="rpe-note">Note</label>
+        <label className="rpe-note-label" htmlFor="rpe-note">Note · used for your next set</label>
         <textarea id="rpe-note" className="rpe-note" rows={2} maxLength={200}
-          placeholder="e.g. grip slipping, left knee felt off, form broke on last rep"
+          placeholder="e.g. form broke on the last rep, grip slipping, felt fast"
           value={text} onChange={e => setText(e.target.value)} />
 
         <div className="rpe-actions">

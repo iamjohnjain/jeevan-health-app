@@ -9,7 +9,7 @@ import {
   ChevronLeft, ChevronRight, Copy, Clipboard,
   LayoutTemplate, Check, X, AlertTriangle, Play, Sparkles,
   GripVertical, Coffee, CalendarDays,
-  Pencil, Timer,
+  Pencil, Timer, Pause, Square, Award,
 } from 'lucide-react'
 import { useRestTimer, formatRestTime } from '../hooks/useRestTimer'
 import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors } from '@dnd-kit/core'
@@ -51,7 +51,8 @@ import { getISOWeek, getWeekDates } from '../lib/weekUtils'
 import DatePickerCalendar from '../components/DatePickerCalendar'
 import WorkoutsSubNav from '../components/WorkoutsSubNav'
 import WheelPicker from '../components/WheelPicker'
-import { inferEquipment } from '../lib/equipment'
+import { haptic } from '../lib/haptics'
+import { explicitEquipment, setEquipment } from '../lib/equipment'
 import './WorkoutsPage.css'
 import '../components/PhotoLock.css'
 
@@ -192,26 +193,39 @@ function WeekCalendar({
 
 // ─── SetRow ───────────────────────────────────────────────────────────────────
 
-type ExSet = ExerciseSet & { equipment?: string }
+type ExSet = ExerciseSet & { equipment?: string; /** stopwatch seconds when the set was logged */ atSec?: number }
+
+/** Rest between this set and the previous one, from their stopwatch stamps. */
+function restBefore(sets: ExSet[], i: number): number | undefined {
+  const cur = sets[i]?.atSec
+  if (cur == null) return undefined
+  for (let j = i - 1; j >= 0; j--) if (sets[j].atSec != null) return Math.max(0, cur - sets[j].atSec!)
+  return undefined
+}
 
 const REPS_VALUES   = Array.from({ length: 31 }, (_, i) => i)                 // 0-30
 const WEIGHT_VALUES = Array.from({ length: 201 }, (_, i) => i * 2.5)          // 0-500 in 2.5lb steps
 
 function SetRow({
-  idx, set, onChange, onRemove, prMap, exerciseName, defaultEquipment,
+  idx, set, onChange, onRemove, prMap, exerciseName, defaultEquipment, restBefore,
 }: {
   idx: number; set: ExSet; onChange: (u: ExSet) => void; onRemove: () => void
-  prMap: Map<string, number>; exerciseName: string; defaultEquipment?: string
+  prMap: Map<string, number>; exerciseName: string; defaultEquipment?: string; restBefore?: number
 }) {
   const [expanded, setExpanded] = useState(false)
   const e1rm = !set.isWarmup && set.reps > 0 && set.weightLbs > 0
     ? Math.round(set.weightLbs * (1 + set.reps / 30)) : null
   const currentPR = prMap.get(exerciseName) ?? 0
   const isPR = e1rm != null && e1rm > currentPR
-  const activeEq = set.equipment ?? defaultEquipment ?? inferEquipment(exerciseName)
+  const activeEq = setEquipment(exerciseName, defaultEquipment, set.equipment)
 
   return (
     <div className={`set-row-wrap ${set.isWarmup ? 'set-row-wrap--warmup' : ''}`}>
+      {restBefore != null && (
+        <div className="set-rest" aria-label={`Rested ${formatRestTime(restBefore)} before this set`}>
+          <Timer size={11} aria-hidden="true" /> {formatRestTime(restBefore)} rest
+        </div>
+      )}
       <div className={`set-row ${isPR ? 'set-row--pr' : ''}`}>
         <button
           className={`set-warmup-btn ${set.isWarmup ? 'set-warmup-btn--on' : ''}`}
@@ -244,11 +258,11 @@ function SetRow({
           <div className="set-expand-wheels">
             <div className="set-expand-col">
               <span className="set-expand-label">Reps</span>
-              <WheelPicker values={REPS_VALUES} value={set.reps || 0} onChange={v => onChange({ ...set, reps: +v })} itemHeight={32} />
+              <WheelPicker values={REPS_VALUES} value={set.reps || 0} onChange={v => onChange({ ...set, reps: Math.round(+v) })} itemHeight={32} allowTyping typingLabel="reps" />
             </div>
             <div className="set-expand-col">
               <span className="set-expand-label">Weight</span>
-              <WheelPicker values={WEIGHT_VALUES} value={set.weightLbs || 0} onChange={v => onChange({ ...set, weightLbs: +v })} itemHeight={32} />
+              <WheelPicker values={WEIGHT_VALUES} value={set.weightLbs || 0} onChange={v => onChange({ ...set, weightLbs: +v })} itemHeight={32} allowTyping typingLabel="weight in pounds" />
             </div>
           </div>
           <div className="set-eq-picker" role="radiogroup" aria-label="Equipment">
@@ -270,10 +284,19 @@ function SetRow({
 
 type ExEntry = WorkoutExerciseEntry & { equipment?: string }
 
+/** Renaming to "… DB" / "(Smith)" / "Cable …" switches the equipment for the
+    whole exercise, overriding chips picked under the old name. */
+function renameExercise(ex: ExEntry, name: string): ExEntry {
+  const before = explicitEquipment(ex.name), after = explicitEquipment(name)
+  if (!after || after === before) return { ...ex, name }
+  return { ...ex, name, equipment: after, sets: ex.sets.map(s => ({ ...s, equipment: undefined })) }
+}
+
 function ExerciseBlock({
-  ex, onChange, onRemove, prMap, exerciseNames, dragHandleProps,
+  ex, onChange, onRemove, prMap, exerciseNames, dragHandleProps, stampNow,
 }: {
   ex: ExEntry; onChange: (u: ExEntry) => void; onRemove: () => void; prMap: Map<string, number>
+  stampNow?: () => number | undefined
   exerciseNames: string[]
   dragHandleProps?: React.HTMLAttributes<HTMLButtonElement>
 }) {
@@ -282,11 +305,12 @@ function ExerciseBlock({
   const volume = ex.sets.reduce((n, s) => n + (s.isWarmup ? 0 : s.weightLbs * s.reps), 0)
   const [lastPerf, setLastPerf] = useState<ExerciseLastPerf | null>(null)
   const [lastSets, setLastSets] = useState<ExerciseSet[]>([])
+  const [lastSetsDate, setLastSetsDate] = useState<string | null>(null)
 
   useEffect(() => {
     if (!ex.name.trim()) { setLastPerf(null); setLastSets([]); return }
     getLastExercisePerformance(ex.name).then(setLastPerf)
-    getLastSessionSets(ex.name).then(r => setLastSets(r?.sets ?? []))
+    getLastSessionSets(ex.name).then(r => { setLastSets(r?.sets ?? []); setLastSetsDate(r?.date ?? null) })
   }, [ex.name, ex.equipment])
 
   // Re-computed on every edit, so rating a set (RPE / note) immediately
@@ -318,8 +342,8 @@ function ExerciseBlock({
       <div className="exercise-block-header">
         <input list="exercise-datalist" className="exercise-name-input" placeholder="Exercise name"
           value={ex.name}
-          onChange={e => onChange({ ...ex, name: e.target.value })}
-          onBlur={e => { if (e.target.value.trim()) onChange({ ...ex, name: capitalizeExerciseName(e.target.value) }) }} />
+          onChange={e => onChange(renameExercise(ex, e.target.value))}
+          onBlur={e => { if (e.target.value.trim()) onChange(renameExercise(ex, capitalizeExerciseName(e.target.value))) }} />
         <datalist id="exercise-datalist">
           {exerciseNames.map(n => <option key={n} value={n} />)}
         </datalist>
@@ -327,30 +351,52 @@ function ExerciseBlock({
         <button className="exercise-remove-btn" onClick={onRemove}>Remove</button>
       </div>
 
-      {lastPerf && (
-        <div className="exercise-last-perf">
-          <span className="elp-label">Last</span>
-          <span className="elp-val">{lastPerf.weight} × {lastPerf.reps}</span>
-          <span className="elp-sep">·</span>
-          <span className="elp-date">{daysAgo(lastPerf.date)}</span>
-          {lastPerf.isAllTimePB && <span className="elp-pb">🏆 PR</span>}
-        </div>
-      )}
-
-      {suggestion && (
-        <div className={`exercise-suggestion exercise-suggestion--${suggestion.tone}`} aria-live="polite">
-          <Lightbulb size={13} className="exercise-suggestion-icon" />
-          <span className="exercise-suggestion-text">{suggestion.message}</span>
-          <button className="exercise-suggestion-use" onClick={useSuggestion}>
-            Use {suggestion.weightLbs} × {suggestion.reps}
-          </button>
-        </div>
-      )}
+      {(lastPerf || suggestion) && (() => {
+        // One line: what you did last time (with set count) + the coach's
+        // next step, and a single action button — no repeated numbers.
+        // "Last" = the previous session (not today's own sets).
+        const prevWorking = lastSets.filter(st => !st.isWarmup && st.reps > 0 && st.weightLbs > 0)
+        const prevTop = prevWorking.reduce<ExerciseSet | null>((m, st) => !m || st.weightLbs > m.weightLbs ? st : m, null)
+        const lastSetCount = prevWorking.length
+        const shown = prevTop && lastSetsDate
+          ? { weight: prevTop.weightLbs, reps: prevTop.reps, date: lastSetsDate, isAllTimePB: !!lastPerf?.isAllTimePB && lastPerf.date === lastSetsDate }
+          : lastPerf ? { ...lastPerf } : null
+        const tip = suggestion?.message.replace(/^Last time:[^.]*\.\s*/, '')
+        return (
+          <div className={`exercise-coach-line ${suggestion ? `exercise-coach-line--${suggestion.tone}` : ''}`} aria-live="polite">
+            <div className="ecl-text">
+              {shown && (
+                <span className="ecl-last">
+                  <span className="ecl-label">Last</span>
+                  <strong>{shown.weight} × {shown.reps}</strong>
+                  {prevTop && lastSetCount > 0 && <span> · {lastSetCount} set{lastSetCount === 1 ? '' : 's'}</span>}
+                  <span> · {daysAgo(shown.date)}</span>
+                  {shown.isAllTimePB && <span className="ecl-pr"><Award size={11} aria-hidden="true" /> PR</span>}
+                </span>
+              )}
+              {tip && <span className="ecl-tip"><Lightbulb size={12} aria-hidden="true" /> {tip}</span>}
+            </div>
+            {suggestion && (
+              <button className="ecl-use" onClick={useSuggestion}>
+                Use {suggestion.weightLbs} × {suggestion.reps}
+              </button>
+            )}
+          </div>
+        )
+      })()}
 
       {ex.sets.map((s, i) => (
         <SetRow key={i} idx={i} set={s as ExSet} prMap={prMap} exerciseName={ex.name}
           defaultEquipment={ex.equipment}
-          onChange={upd => { const n = [...ex.sets]; n[i] = upd; onChange({ ...ex, sets: n }) }}
+          restBefore={restBefore(ex.sets as ExSet[], i)}
+          onChange={upd => {
+            const n = [...ex.sets]
+            // Stamp the set with the stopwatch time the first time it's filled in.
+            const filled = upd.reps > 0 && upd.weightLbs > 0
+            const t = filled && (upd as ExSet).atSec == null ? stampNow?.() : undefined
+            n[i] = t != null ? { ...upd, atSec: t } as ExSet : upd
+            onChange({ ...ex, sets: n })
+          }}
           onRemove={() => onChange({ ...ex, sets: ex.sets.filter((_, j) => j !== i) })} />
       ))}
       <div className="exercise-block-footer">
@@ -466,7 +512,17 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
   // empty card), same persisted timer `ActiveWorkout` uses, so starting it
   // from either place behaves the same and survives a reload.
   const hasLoggedSets = exercises.some(ex => ex.sets.length > 0)
-  const { restSecs, start: startRest, elapsedSecs, startStopwatch, stopAll: stopRest } = useRestTimer(() => {})
+  const { restSecs, start: startRest, elapsedSecs, swPaused, startStopwatch, pauseStopwatch, resumeStopwatch, endStopwatch, stopwatchNow, stopAll: stopRest } = useRestTimer(() => {})
+  const [swMenu, setSwMenu] = useState(false)
+  const [durationMin, setDurationMin] = useState(w.durationMin)
+  function endWorkoutTimer() {
+    const secs = endStopwatch()
+    setSwMenu(false)
+    const mins = Math.max(1, Math.round(secs / 60))
+    setDurationMin(mins)
+    void updateWorkout(w.id, { durationMin: mins }, { silent: true })
+    haptic('success')
+  }
   const [showTimerPicker, setShowTimerPicker] = useState(false)
   const [timerMode, setTimerMode] = useState<'stopwatch' | 'countdown'>('countdown')
   const [cdMin, setCdMin] = useState('1')
@@ -534,7 +590,7 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
               <span className={`workout-type-pill workout-type-pill--${w.type}`}>{typeLabel}</span>
               <div className="workout-card-title">{w.title}</div>
               <div className="workout-card-meta">
-                {w.durationMin}min{w.rpe ? ` · RPE ${w.rpe}` : ''}
+                {durationMin}min{w.rpe ? ` · RPE ${w.rpe}` : ''}
                 {cals ? (
                   <span className={`wc-cal wc-cal--${w.caloriesConfidence ?? 'medium'}`}>
                     <Flame size={11} />{cals} cal{w.caloriesConfidence === 'low' ? ' est.' : ''}
@@ -545,11 +601,30 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
             </div>
             <div className="wk-flat-header-actions">
               {hasLoggedSets && (
-                restSecs != null || elapsedSecs != null ? (
-                  <button className={`wc-icon-btn wc-icon-btn--timer-active ${elapsedSecs != null ? 'wc-icon-btn--stopwatch' : ''}`} onClick={stopRest}
-                    title={elapsedSecs != null ? 'Stop stopwatch' : 'Stop rest timer'}>
-                    {formatRestTime(restSecs ?? elapsedSecs ?? 0)}
+                restSecs != null ? (
+                  <button className="wc-icon-btn wc-icon-btn--timer-active" onClick={stopRest} title="Stop rest timer">
+                    {formatRestTime(restSecs)}
                   </button>
+                ) : elapsedSecs != null ? (
+                  <div className="wc-timer-picker-wrap">
+                    <button className={`wc-icon-btn wc-icon-btn--timer-active wc-icon-btn--stopwatch ${swPaused ? 'is-paused' : ''}`}
+                      onClick={() => setSwMenu(v => !v)} aria-expanded={swMenu} aria-haspopup="menu"
+                      title={swPaused ? 'Stopwatch paused' : 'Stopwatch running'}>
+                      {swPaused ? <Pause size={12} aria-hidden="true" /> : <span className="wc-sw-live" aria-hidden="true" />}
+                      {formatRestTime(elapsedSecs)}
+                    </button>
+                    {swMenu && (
+                      <div className="wc-timer-picker wc-sw-menu" role="menu" onClick={e => e.stopPropagation()}>
+                        <div className="wc-timer-sw-face">{formatRestTime(elapsedSecs)}</div>
+                        <button role="menuitem" className="wc-sw-action" onClick={() => { (swPaused ? resumeStopwatch : pauseStopwatch)(); setSwMenu(false) }}>
+                          {swPaused ? <><Play size={15} aria-hidden="true" /> Resume</> : <><Pause size={15} aria-hidden="true" /> Pause</>}
+                        </button>
+                        <button role="menuitem" className="wc-timer-start" onClick={endWorkoutTimer}>
+                          <Square size={13} aria-hidden="true" /> End &amp; Save Duration
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <div className="wc-timer-picker-wrap">
                     <button className="wc-icon-btn" onClick={() => setShowTimerPicker(v => !v)} title="Timer"><Timer size={14} /></button>
@@ -613,7 +688,7 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
                   {dragHandleProps => ex.isBreak ? (
                     <BreakMarker onRemove={() => persist(exercises.filter((_, j) => j !== i))} dragHandleProps={dragHandleProps} />
                   ) : (
-                    <ExerciseBlock ex={ex} prMap={prMap} exerciseNames={exerciseNames}
+                    <ExerciseBlock ex={ex} prMap={prMap} exerciseNames={exerciseNames} stampNow={stopwatchNow}
                       onChange={upd => { const n = [...exercises]; n[i] = upd; persist(n) }}
                       onRemove={() => persist(exercises.filter((_, j) => j !== i))}
                       dragHandleProps={dragHandleProps} />
@@ -663,7 +738,7 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
             {!isRestDay && <div className="workout-card-title">{w.title}</div>}
             {!isRestDay && (
               <div className="workout-card-meta">
-                {w.durationMin}min{w.rpe ? ` · RPE ${w.rpe}` : ''}
+                {durationMin}min{w.rpe ? ` · RPE ${w.rpe}` : ''}
                 {cals ? (
                   <span className={`wc-cal wc-cal--${w.caloriesConfidence ?? 'medium'}`}>
                     <Flame size={11} />{cals} cal{w.caloriesConfidence === 'low' ? ' est.' : ''}

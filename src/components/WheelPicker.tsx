@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { haptic } from '../lib/haptics'
 import './WheelPicker.css'
 
 interface WheelPickerProps {
@@ -12,6 +13,9 @@ interface WheelPickerProps {
       onboarding weight-loss-rate control) where a vertical wheel doesn't
       fit the gesture. Same snap-to-value behavior either way. */
   direction?: 'vertical' | 'horizontal'
+  /** Double-tap the selected value to type an exact number instead. */
+  allowTyping?: boolean
+  typingLabel?: string
 }
 
 /**
@@ -20,8 +24,18 @@ interface WheelPickerProps {
  * in a paired text input) and the wheel will scroll to match.
  */
 export default function WheelPicker({
-  values, value, onChange, itemHeight = 36, visibleCount = 3, direction = 'vertical',
+  values, value, onChange, itemHeight = 36, visibleCount = 3, direction = 'vertical', allowTyping = false, typingLabel = 'Value',
 }: WheelPickerProps) {
+  const [typing, setTyping] = useState(false)
+  const lastTap = useRef(0)
+  function commitTyped(raw: string) {
+    setTyping(false)
+    const n = parseFloat(raw.replace(',', '.'))
+    if (!Number.isFinite(n) || n < 0) return
+    // Snap to the wheel's own value when one matches; otherwise keep the exact number.
+    const match = values.find(v => Number(v) === n)
+    onChange(match ?? n)
+  }
   const ref = useRef<HTMLDivElement>(null)
   const settleTimer = useRef<ReturnType<typeof setTimeout>>()
   const programmatic = useRef(false)
@@ -55,7 +69,7 @@ export default function WheelPicker({
       const pos = horizontal ? el.scrollLeft : el.scrollTop
       const idx = Math.round(pos / itemSize)
       const clamped = Math.min(values.length - 1, Math.max(0, idx))
-      if (values[clamped] !== value) onChange(values[clamped])
+      if (values[clamped] !== value) { haptic('selection'); onChange(values[clamped]) }
     }, 100)
   }
 
@@ -81,13 +95,29 @@ export default function WheelPicker({
           type="button"
           className={`wheel-picker-item ${v === value ? 'wheel-picker-item--active' : ''}`}
           style={itemSizeStyle}
-          onClick={() => onChange(v)}
+          onClick={() => {
+            if (allowTyping && v === value) {
+              const now = Date.now()
+              if (now - lastTap.current < 350) { setTyping(true); lastTap.current = 0; return }
+              lastTap.current = now
+              return
+            }
+            onChange(v)
+          }}
         >
           {v}
         </button>
       ))}
       <div style={padStyle} />
       {!horizontal && <div className="wheel-picker-highlight" style={itemSizeStyle} />}
+      {typing && (
+        <input className="wheel-picker-type" type="number" inputMode="decimal" autoFocus
+          aria-label={`Type ${typingLabel}`} defaultValue={String(value)}
+          style={{ height: itemSize, top: pad + (ref.current?.scrollTop ?? 0) }}
+          onFocus={e => e.currentTarget.select()}
+          onBlur={e => commitTyped(e.currentTarget.value)}
+          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setTyping(false) }} />
+      )}
     </div>
   )
 }

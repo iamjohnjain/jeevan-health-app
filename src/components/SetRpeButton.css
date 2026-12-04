@@ -84,3 +84,25 @@
 }
 .rpe-clear { color: var(--text-secondary); background: var(--bg-card); border: 1px solid var(--border); }
 .rpe-save { color: #fff; border: none; background: var(--gradient-brand); box-shadow: 0 8px 18px -8px rgba(139, 76, 224, 0.6); }
+
+/* Plain-language effort scale */
+.rpe-scale { display: flex; flex-direction: column; gap: 6px; }
+.rpe-level {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 12px; text-align: left;
+  border-radius: 12px; background: rgba(255,255,255,.035); border: 1px solid var(--border-subtle); color: var(--text-primary);
+}
+.rpe-level-bar { width: 6px; align-self: stretch; border-radius: 3px; flex-shrink: 0; }
+.rpe-level--easy .rpe-level-bar { background: #5B7FFF; }
+.rpe-level--mid  .rpe-level-bar { background: #7F74FB; }
+.rpe-level--hard .rpe-level-bar { background: #A66BF5; }
+.rpe-level--max  .rpe-level-bar { background: #E06FB8; }
+.rpe-level--fail .rpe-level-bar { background: #F47C86; }
+.rpe-level-text { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.rpe-level-label { font-size: 15px; font-weight: 700; }
+.rpe-level-detail { font-size: 12px; color: var(--text-tertiary); }
+.rpe-level-num { font-size: 13px; font-weight: 700; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.rpe-level.is-on { border-color: transparent; background: linear-gradient(var(--bg-elevated), var(--bg-elevated)) padding-box, var(--gradient-ring) border-box; border: 1.5px solid transparent; }
+.rpe-level.is-on .rpe-level-num { color: var(--text-primary); }
+
+.rpe-sheet { max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
+.rpe-level { min-height: 46px; padding: 6px 12px; }

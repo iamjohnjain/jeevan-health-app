@@ -362,3 +362,15 @@
 .wpr-row-weight strong { font-size: 19px; font-weight: 800; color: var(--text-primary); }
 .wpr-row-weight small { font-size: 12px; font-weight: 600; color: var(--text-tertiary); }
 .wpr-row-chev { flex-shrink: 0; color: var(--text-tertiary); }
+
+.wpr-back-to-all {
+  gap: 4px; min-height: 36px; padding: 0 14px 0 10px; margin-bottom: 12px; border-radius: 999px;
+  background: rgba(255,255,255,.05); border: 1px solid var(--border-subtle); color: var(--text-primary);
+}
+[data-theme="light"] .wpr-back-to-all { background: rgba(0,0,0,.04); }
+
+.wpr-scrub-variant { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
+.wpr-scrub-variant + .wpr-scrub-variant { border-top: 1px solid var(--border-subtle); }
+.wpr-scrub-eq { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.wpr-scrub-top strong { font-size: 20px; }
+.wpr-legend-chip.is-on { background: rgba(166,107,245,.12); border-color: rgba(166,107,245,.45); }

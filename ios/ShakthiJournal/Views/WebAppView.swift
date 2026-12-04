@@ -566,6 +566,16 @@ struct WebAppView: UIViewRepresentable {
                 DispatchQueue.main.async { [weak self] in
                     self?.onMessage?(["type": "signOut"])
                 }
+            case .haptic(let style):
+                DispatchQueue.main.async {
+                    switch style {
+                    case "selection": UISelectionFeedbackGenerator().selectionChanged()
+                    case "medium": UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    case "success": UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    case "warning": UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                    default: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    }
+                }
             case .shareImage(let data, let filename):
                 DispatchQueue.main.async { [weak self] in
                     self?.presentShareSheet(imageData: data, filename: filename)

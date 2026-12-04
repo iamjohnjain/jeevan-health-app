@@ -40,13 +40,16 @@
 .dash-avatar-btn {
   flex-shrink: 0;
   background: var(--bg-card);
-  border: 1px solid transparent;
-  background-image: linear-gradient(var(--bg-card), var(--bg-card)), var(--gradient-brand);
+  /* 3px gradient ring with a 2px dark gap — matches the weight of the
+     Daily Goals rings instead of a 1px hairline. */
+  border: 3px solid transparent;
+  background-image: linear-gradient(var(--bg-card), var(--bg-card)), var(--gradient-ring);
   background-origin: border-box;
   background-clip: padding-box, border-box;
   padding: 2px;
   cursor: pointer;
   border-radius: 50%;
+  box-shadow: 0 0 14px rgba(166,107,245,.25);
   transition: opacity 0.15s ease;
 }
 

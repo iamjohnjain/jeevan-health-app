@@ -21,3 +21,34 @@ export function inferEquipment(name: string): EquipmentId | undefined {
   for (const [id, re] of RULES) if (re.test(n)) return id
   return undefined
 }
+
+// Words in an exercise name that only say WHICH equipment, not WHAT lift.
+const EXPLICIT: [EquipmentId, RegExp][] = [
+  ['smith',      /\bsmith(\s+machine)?\b/i],
+  ['cable',      /\bcable\b/i],
+  ['dumbbell',   /\b(dumbbells?|db)\b/i],
+  ['machine',    /\bmachine\b/i],
+  ['barbell',    /\b(barbell|bb)\b/i],
+  ['bodyweight', /\b(bodyweight|bw)\b/i],
+]
+
+/** Equipment named outright in the title ("… DB", "(Smith)", "Barbell …"). */
+export function explicitEquipment(name: string): EquipmentId | undefined {
+  for (const [id, re] of EXPLICIT) if (re.test(name)) return id
+  return undefined
+}
+
+/** The lift itself, with equipment words and brackets removed, so
+    "Barbell Back Squat" and "Back Squat (Smith)" both become "Back Squat". */
+export function baseExerciseName(name: string): string {
+  let n = name.replace(/[()[\]]/g, ' ')
+  for (const [, re] of EXPLICIT) n = n.replace(new RegExp(re.source, 'gi'), ' ')
+  n = n.replace(/\s*[-–—,]\s*$/, '').replace(/\s+/g, ' ').trim()
+  return n ? n.replace(/\b\w/g, c => c.toUpperCase()) : name.trim()
+}
+
+/** Which equipment a logged set used: a chip the user tapped wins, then the
+    title, then the exercise's saved default, then a guess from the lift. */
+export function setEquipment(exName: string, exEq?: string, setEq?: string): string {
+  return setEq || explicitEquipment(exName) || exEq || inferEquipment(exName) || 'other'
+}

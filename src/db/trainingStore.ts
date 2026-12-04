@@ -1,4 +1,4 @@
-import { inferEquipment } from '../lib/equipment'
+import { baseExerciseName, setEquipment } from '../lib/equipment'
 import { getDB } from './index'
 import type {
   TrainingProfile, WorkoutPlan, WorkoutPlanDay, PlanExercise,
@@ -639,18 +639,21 @@ export interface ExerciseHistory {
 }
 
 export async function getExerciseHistory(exerciseName: string): Promise<ExerciseHistory> {
-  const all = await getRecentWorkouts(200)
+  const all = await getRecentWorkouts(400)
   const sessions: ExerciseHistory['sessions'] = []
   let allTimePR = 0
+  const base = baseExerciseName(exerciseName).toLowerCase()
 
+  // Every variant of the lift ("Back Squat", "Barbell Back Squat", "Back
+  // Squat (Smith)") is one exercise; each set keeps its own equipment.
   for (const w of all) {
-    const ex = w.exercises.find(e => e.name.toLowerCase() === exerciseName.toLowerCase())
-    if (!ex) continue
-    const bestE1RM = Math.max(0, ...ex.sets.map(s => s.e1rm ?? 0))
-    const volume = ex.sets.reduce((n, s) => n + s.weightLbs * s.reps, 0)
+    const exs = w.exercises.filter(e => baseExerciseName(e.name).toLowerCase() === base)
+    if (!exs.length) continue
+    const sets = exs.flatMap(ex => ex.sets.map(st => ({ ...st, equipment: setEquipment(ex.name, (ex as { equipment?: string }).equipment, st.equipment) })))
+    const bestE1RM = Math.max(0, ...sets.map(s => s.e1rm ?? 0))
+    const volume = sets.reduce((n, s) => n + ((s as { isWarmup?: boolean }).isWarmup ? 0 : s.weightLbs * s.reps), 0)
     if (bestE1RM > allTimePR) allTimePR = bestE1RM
-    const exEq = (ex as { equipment?: string }).equipment ?? inferEquipment(ex.name)
-    sessions.push({ date: w.date, sets: ex.sets.map(st => ({ ...st, equipment: st.equipment ?? exEq })), bestE1RM, volume })
+    sessions.push({ date: w.date, sets, bestE1RM, volume })
   }
 
   sessions.sort((a, b) => b.date.localeCompare(a.date))
@@ -659,5 +662,38 @@ export async function getExerciseHistory(exerciseName: string): Promise<Exercise
     ? suggestNextSet(lastSession.sets, lastSession.sets[0]?.equipment as string ?? 'barbell')
     : 'Log this exercise to get progressive overload suggestions.'
 
-  return { name: exerciseName, sessions, allTimePR, suggestion }
+  return { name: baseExerciseName(exerciseName), sessions, allTimePR, suggestion }
+}
+
+export interface ExerciseGroupSummary {
+  name: string
+  heaviestWeightLbs: number
+  heaviestReps: number
+  bestDayVolume: number
+  bestDayVolumeDate: string | null
+  variants: string[]
+}
+
+/** One row per lift (variants merged): heaviest real set and the biggest
+    single-day volume — both things that actually happened, not estimates. */
+export async function getExerciseGroups(): Promise<ExerciseGroupSummary[]> {
+  const all = await getRecentWorkouts(2000)
+  const groups = new Map<string, ExerciseGroupSummary & { _vol: Map<string, number>; _eq: Set<string> }>()
+  for (const w of all) for (const ex of w.exercises) {
+    const working = ex.sets.filter(s => !(s as { isWarmup?: boolean }).isWarmup && s.weightLbs > 0 && s.reps > 0)
+    if (!working.length) continue
+    const name = baseExerciseName(ex.name)
+    const key = name.toLowerCase()
+    const g = groups.get(key) ?? { name, heaviestWeightLbs: 0, heaviestReps: 0, bestDayVolume: 0, bestDayVolumeDate: null, variants: [], _vol: new Map(), _eq: new Set() }
+    for (const s of working) {
+      if (s.weightLbs > g.heaviestWeightLbs || (s.weightLbs === g.heaviestWeightLbs && s.reps > g.heaviestReps)) { g.heaviestWeightLbs = s.weightLbs; g.heaviestReps = s.reps }
+      g._vol.set(w.date, (g._vol.get(w.date) ?? 0) + s.weightLbs * s.reps)
+      g._eq.add(setEquipment(ex.name, (ex as { equipment?: string }).equipment, s.equipment))
+    }
+    groups.set(key, g)
+  }
+  return [...groups.values()].map(({ _vol, _eq, ...g }) => {
+    for (const [d, v] of _vol) if (v > g.bestDayVolume) { g.bestDayVolume = v; g.bestDayVolumeDate = d }
+    return { ...g, variants: [..._eq] }
+  }).sort((a, b) => b.heaviestWeightLbs - a.heaviestWeightLbs)
 }

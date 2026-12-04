@@ -34,17 +34,36 @@ export interface CoachHint {
 }
 
 /** RPE choices offered in the picker (Reps-in-Reserve based scale). */
-export const RPE_OPTIONS = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10] as const
+/** Effort scale in plain words. Stored as RPE numbers so history, the AI
+    coach and charts keep working; 11 is reserved for "failed a rep". */
+export const RPE_LEVELS = [
+  { value: 5,  label: 'Easy',          detail: 'Could do 5+ more reps',        tone: 'easy' },
+  { value: 6,  label: 'Comfortable',   detail: '4 reps left',                  tone: 'easy' },
+  { value: 7,  label: 'Working',       detail: '3 reps left',                  tone: 'mid' },
+  { value: 8,  label: 'Hard',          detail: '2 reps left',                  tone: 'mid' },
+  { value: 9,  label: 'Very Hard',     detail: '1 rep left',                   tone: 'hard' },
+  { value: 10, label: 'All-Out',       detail: 'Completed it, nothing left',   tone: 'max' },
+  { value: 11, label: 'Failed A Rep',  detail: "Couldn't finish the last rep", tone: 'fail' },
+] as const
+export const RPE_OPTIONS = RPE_LEVELS.map(l => l.value)
+
+export function rpeLabel(rpe: number): string {
+  if (rpe >= 11) return 'Failed a rep'
+  const l = [...RPE_LEVELS].reverse().find(x => rpe >= x.value)
+  return l ? l.label : 'Easy'
+}
 
 export function rpeMeaning(rpe: number): string {
-  if (rpe >= 10) return 'Max effort, no reps left'
+  if (rpe >= 11) return "Failed a rep — couldn't finish it"
+  if (rpe >= 10) return 'All-out, completed with nothing left'
   if (rpe >= 9.5) return 'Maybe 1 more rep'
   if (rpe >= 9) return '1 rep left'
   if (rpe >= 8.5) return '1–2 reps left'
   if (rpe >= 8) return '2 reps left'
   if (rpe >= 7.5) return '2–3 reps left'
   if (rpe >= 7) return '3 reps left'
-  return '4+ reps left — easy'
+  if (rpe >= 6) return '4 reps left'
+  return '5+ reps left — easy'
 }
 
 const PAIN_WORDS = /\b(pain|painful|hurt|hurts|hurting|injur\w*|tweak\w*|strain\w*|sharp|pinch\w*|sprain\w*|ache|aching)\b/i
@@ -95,6 +114,14 @@ export function coachNextSet(lastSession: CoachSet[], current: CoachSet[], equip
     if (mentionsPain(note)) {
       return { weightLbs: roundTo(w * 0.9, 2.5), reps: r, tone: 'caution', live: true,
         message: `You noted "${quoteNote(note)}". Go lighter (−10%) or stop if it continues.` }
+    }
+    if (rpe != null && rpe >= 11) {
+      return { weightLbs: roundTo(w * 0.9, 2.5), reps: r, tone: 'ease', live: true,
+        message: `Missed a rep at ${w} lbs. Drop ~10% and get every rep clean.` }
+    }
+    if (note && /\b(form (broke|slipped|went)|sloppy|grip (gave|slipp))/i.test(note)) {
+      return { weightLbs: roundTo(w * 0.95, 2.5), reps: r, tone: 'caution', live: true,
+        message: `You noted "${quoteNote(note)}". Take ~5% off and keep the form tight.` }
     }
     if (rpe != null) {
       if (rpe <= 7 && inc > 0) {
@@ -148,6 +175,8 @@ export function coachNextSet(lastSession: CoachSet[], current: CoachSet[], equip
         : { weightLbs: w, reps: r + 1, tone: 'push', live: false, message: `${prefix} Aim for one more rep.` }
     } else if (rpe < 10) {
       hint = { weightLbs: w, reps: r, tone: 'hold', live: false, message: `${prefix} That was hard — match it before adding weight.` }
+    } else if (rpe >= 11) {
+      hint = { weightLbs: roundTo(w * 0.9, 2.5), reps: r, tone: 'ease', live: false, message: `${prefix} You missed a rep — start ~10% lighter.` }
     } else {
       hint = { weightLbs: roundTo(w * 0.95, 2.5), reps: r, tone: 'ease', live: false, message: `${prefix} Max effort last time — start ~5% lighter and build up.` }
     }

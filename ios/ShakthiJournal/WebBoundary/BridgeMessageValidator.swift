@@ -31,6 +31,8 @@ enum BridgeMessageValidator {
         case silentHealthSync
         case sessionRefreshed(accessToken: String, refreshToken: String, userId: String, email: String)
         case signOut
+        /// Taptic feedback: "selection", "light", "medium", "success", "warning".
+        case haptic(style: String)
         /// A rendered image (e.g. the Weekly Wrap card) to hand to the iOS
         /// share sheet — the web view can't save or share files itself.
         case shareImage(data: Data, filename: String)
@@ -132,6 +134,11 @@ enum BridgeMessageValidator {
 
         case "signOut":
             return .signOut
+
+        case "haptic":
+            let allowed = ["selection", "light", "medium", "success", "warning"]
+            let style = (dict["style"] as? String) ?? "light"
+            return .haptic(style: allowed.contains(style) ? style : "light")
 
         case "authenticate":
             guard let id = safeRequestId(dict["requestId"]) else { return nil }

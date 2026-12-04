@@ -22,16 +22,26 @@ export function useRestTimer(onDone: () => void) {
   const [restSecs, setRestSecs] = useState<number | null>(null)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const endAtRef = useRef<number | null>(null)
-  // Count-up stopwatch: same wall-clock approach, persisted start time.
+  // Count-up stopwatch: wall-clock based and persisted, with pause.
+  // { startAt, pausedAt (null while running), pausedMs (time spent paused) }
   const [elapsedSecs, setElapsedSecs] = useState<number | null>(null)
+  const [swPaused, setSwPaused] = useState(false)
   const swRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const swState = useRef<{ startAt: number; pausedAt: number | null; pausedMs: number } | null>(null)
 
-  function runStopwatch(startAt: number) {
-    if (swRef.current) clearInterval(swRef.current)
-    const t = () => setElapsedSecs(Math.max(0, Math.floor((Date.now() - startAt) / 1000)))
-    t()
-    swRef.current = setInterval(t, 1000)
+  const swElapsedMs = () => {
+    const st = swState.current; if (!st) return 0
+    return Math.max(0, (st.pausedAt ?? Date.now()) - st.startAt - st.pausedMs)
   }
+  function runStopwatch(st: { startAt: number; pausedAt: number | null; pausedMs: number }) {
+    if (swRef.current) clearInterval(swRef.current)
+    swState.current = st
+    setSwPaused(st.pausedAt != null)
+    const t = () => setElapsedSecs(Math.floor(swElapsedMs() / 1000))
+    t()
+    if (st.pausedAt == null) swRef.current = setInterval(t, 1000)
+  }
+  const saveSw = () => void setSetting(STOPWATCH_START_AT_KEY, swState.current)
 
   function tick() {
     const endAt = endAtRef.current
@@ -63,9 +73,9 @@ export function useRestTimer(onDone: () => void) {
       if (cancelled || endAt == null || endAt <= Date.now()) return
       runFrom(endAt)
     })
-    getSetting<number | null>(STOPWATCH_START_AT_KEY, null).then(startAt => {
-      if (cancelled || startAt == null) return
-      runStopwatch(startAt)
+    getSetting<number | { startAt: number; pausedAt: number | null; pausedMs: number } | null>(STOPWATCH_START_AT_KEY, null).then(v => {
+      if (cancelled || v == null) return
+      runStopwatch(typeof v === 'number' ? { startAt: v, pausedAt: null, pausedMs: 0 } : v)
     })
     return () => {
       cancelled = true
@@ -78,15 +88,34 @@ export function useRestTimer(onDone: () => void) {
   function clearStopwatch() {
     if (swRef.current) clearInterval(swRef.current)
     swRef.current = null
+    swState.current = null
     setElapsedSecs(null)
+    setSwPaused(false)
     void setSetting(STOPWATCH_START_AT_KEY, null)
   }
 
   function startStopwatch() {
     stop()
-    const startAt = Date.now()
-    void setSetting(STOPWATCH_START_AT_KEY, startAt)
-    runStopwatch(startAt)
+    runStopwatch({ startAt: Date.now(), pausedAt: null, pausedMs: 0 })
+    saveSw()
+  }
+  function pauseStopwatch() {
+    const st = swState.current; if (!st || st.pausedAt != null) return
+    runStopwatch({ ...st, pausedAt: Date.now() }); saveSw()
+  }
+  function resumeStopwatch() {
+    const st = swState.current; if (!st || st.pausedAt == null) return
+    runStopwatch({ ...st, pausedMs: st.pausedMs + (Date.now() - st.pausedAt), pausedAt: null }); saveSw()
+  }
+  /** Stops the stopwatch and returns how long it ran (seconds, pauses excluded). */
+  function endStopwatch(): number {
+    const secs = Math.floor(swElapsedMs() / 1000)
+    clearStopwatch()
+    return secs
+  }
+  /** Seconds on the running stopwatch right now, or undefined if it isn't running. */
+  function stopwatchNow(): number | undefined {
+    return swState.current ? Math.floor(swElapsedMs() / 1000) : undefined
   }
 
   function start(secs = 90) {
@@ -106,7 +135,7 @@ export function useRestTimer(onDone: () => void) {
 
   function stopAll() { stop(); clearStopwatch() }
 
-  return { restSecs, start, stop, elapsedSecs, startStopwatch, stopAll }
+  return { restSecs, start, stop, elapsedSecs, swPaused, startStopwatch, pauseStopwatch, resumeStopwatch, endStopwatch, stopwatchNow, stopAll }
 }
 
 export function formatRestTime(s: number): string {
