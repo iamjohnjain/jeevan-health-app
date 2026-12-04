@@ -293,8 +293,9 @@ function renameExercise(ex: ExEntry, name: string): ExEntry {
 }
 
 function ExerciseBlock({
-  ex, onChange, onRemove, prMap, exerciseNames, dragHandleProps, stampNow,
+  ex, onChange, onRemove, prMap, exerciseNames, dragHandleProps, stampNow, workoutDate,
 }: {
+  workoutDate: string
   ex: ExEntry; onChange: (u: ExEntry) => void; onRemove: () => void; prMap: Map<string, number>
   stampNow?: () => number | undefined
   exerciseNames: string[]
@@ -310,15 +311,21 @@ function ExerciseBlock({
   useEffect(() => {
     if (!ex.name.trim()) { setLastPerf(null); setLastSets([]); return }
     getLastExercisePerformance(ex.name).then(setLastPerf)
-    getLastSessionSets(ex.name).then(r => { setLastSets(r?.sets ?? []); setLastSetsDate(r?.date ?? null) })
-  }, [ex.name, ex.equipment])
+    getLastSessionSets(ex.name, workoutDate).then(r => { setLastSets(r?.sets ?? []); setLastSetsDate(r?.date ?? null) })
+  }, [ex.name, ex.equipment, workoutDate])
 
   // Re-computed on every edit, so rating a set (RPE / note) immediately
   // changes the advice for the next one.
-  const suggestion = useMemo(
-    () => coachNextSet(lastSets, ex.sets as ExSet[], ex.equipment),
-    [lastSets, ex.sets, ex.equipment],
-  )
+  // A past day is a finished session: the hint looks ahead to the next
+  // workout instead of suggesting another set on a day that's over.
+  const isPast = workoutDate < localDateStr()
+  const suggestion = useMemo(() => {
+    if (!isPast) return coachNextSet(lastSets, ex.sets as ExSet[], ex.equipment)
+    const next = coachNextSet(ex.sets as ExSet[], [], ex.equipment)
+    if (!next) return null
+    const msg = next.message.replace(/^Last time:[^.]*\.\s*/, '').replace(/\.$/, '')
+    return { ...next, message: `Next workout: ${msg.charAt(0).toLowerCase()}${msg.slice(1)}.` }
+  }, [isPast, lastSets, ex.sets, ex.equipment])
 
   function addSet() {
     const last = ex.sets[ex.sets.length - 1]
@@ -369,14 +376,14 @@ function ExerciseBlock({
                 <span className="ecl-last">
                   <span className="ecl-label">Last</span>
                   <strong>{shown.weight} × {shown.reps}</strong>
+                  {shown.isAllTimePB && <span className="ecl-pr" title="Personal record"><Award size={10} aria-hidden="true" />PR</span>}
                   {prevTop && lastSetCount > 0 && <span> · {lastSetCount} set{lastSetCount === 1 ? '' : 's'}</span>}
                   <span> · {daysAgo(shown.date)}</span>
-                  {shown.isAllTimePB && <span className="ecl-pr"><Award size={11} aria-hidden="true" /> PR</span>}
                 </span>
               )}
               {tip && <span className="ecl-tip"><Lightbulb size={12} aria-hidden="true" /> {tip}</span>}
             </div>
-            {suggestion && (
+            {suggestion && !isPast && (
               <button className="ecl-use" onClick={useSuggestion}>
                 Use {suggestion.weightLbs} × {suggestion.reps}
               </button>
@@ -688,7 +695,7 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
                   {dragHandleProps => ex.isBreak ? (
                     <BreakMarker onRemove={() => persist(exercises.filter((_, j) => j !== i))} dragHandleProps={dragHandleProps} />
                   ) : (
-                    <ExerciseBlock ex={ex} prMap={prMap} exerciseNames={exerciseNames} stampNow={stopwatchNow}
+                    <ExerciseBlock ex={ex} workoutDate={w.date} prMap={prMap} exerciseNames={exerciseNames} stampNow={stopwatchNow}
                       onChange={upd => { const n = [...exercises]; n[i] = upd; persist(n) }}
                       onRemove={() => persist(exercises.filter((_, j) => j !== i))}
                       dragHandleProps={dragHandleProps} />

@@ -1623,3 +1623,15 @@
   flex-shrink: 0; min-height: 36px; padding: 0 12px; border: none; border-radius: 10px;
   background: var(--gradient-brand); color: #fff; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
+
+/* Last line stays on one row; PR is a compact inline badge, not its own line */
+.ecl-last { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.ecl-pr {
+  margin-left: 5px; padding: 1px 5px 1px 4px; gap: 2px; font-size: 9.5px; letter-spacing: .03em;
+  vertical-align: 1px; box-shadow: 0 0 8px -2px rgba(166,107,245,.7);
+}
+
+/* Long weekday titles ("Wednesday") used to push the Today/Template buttons
+   over the calendar icon — let the actions drop to their own row instead. */
+.wk-today-header { flex-wrap: wrap; row-gap: 10px; }
+.wk-today-header > div:first-child { flex: 1 0 auto !important; }

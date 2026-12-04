@@ -7,6 +7,8 @@ import type { WeeklyReview } from '../db'
 import './WeeklyWrapCard.css'
 import AiInsight from './AiInsight'
 import { getWeeklyTake, isAiInsightsAvailable } from '../lib/aiInsights'
+import { generateWeeklyReview } from '../engine/reviewEngine'
+import { saveWeeklyReview } from '../db/reviewStore'
 
 function formatRange(start: string, end: string): string {
   const s = new Date(start + 'T12:00:00')
@@ -22,18 +24,18 @@ function buildStats(review: WeeklyReview): Stat[] {
   const stats: Stat[] = []
   stats.push({ val: `${review.stats.workoutCount}`, label: 'Workouts' })
   if (review.stats.avgSleepHours !== null) {
-    stats.push({ val: `${review.stats.avgSleepHours}h`, label: 'Avg sleep' })
+    stats.push({ val: `${review.stats.avgSleepHours}h`, label: 'Avg Sleep' })
   } else if (review.stats.avgProteinG !== null) {
-    stats.push({ val: `${review.stats.avgProteinG}g`, label: 'Avg protein' })
+    stats.push({ val: `${review.stats.avgProteinG}g`, label: 'Avg Protein' })
   }
   if (review.stats.weightChangeLbs !== null) {
     const v = review.stats.weightChangeLbs
     stats.push({ val: `${v > 0 ? '+' : ''}${v} lbs`, label: 'Weight Δ' })
-  } else if (review.stats.avgProteinG !== null && stats.length < 3) {
-    stats.push({ val: `${review.stats.avgProteinG}g`, label: 'Avg protein' })
+  } else if (review.stats.avgProteinG !== null && stats.length < 3 && !stats.some(x => x.label === 'Avg Protein')) {
+    stats.push({ val: `${review.stats.avgProteinG}g`, label: 'Avg Protein' })
   }
   if (review.stats.avgCaloriesIn !== null && stats.length < 4) {
-    stats.push({ val: `${Math.round(review.stats.avgCaloriesIn)}`, label: 'Avg cal' })
+    stats.push({ val: `${Math.round(review.stats.avgCaloriesIn)}`, label: 'Avg Cal' })
   }
   return stats.slice(0, 4)
 }
@@ -53,7 +55,31 @@ interface Props {
   onDone: () => void
 }
 
-export default function WeeklyWrapCard({ review, onDone }: Props) {
+/** Split the AI's paragraph into short, scannable points. */
+function takePoints(take: string): string[] {
+  return take
+    .replace(/\s*—\s*/g, '. ')
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9])/)
+    .map(t => t.trim().replace(/[.]+$/, ''))
+    .filter(Boolean)
+    .slice(0, 4)
+}
+
+export default function WeeklyWrapCard({ review: initialReview, onDone }: Props) {
+  // A saved wrap can predate a sync or late logging (e.g. "0 workouts") —
+  // always rebuild from the data on this device when it opens.
+  const [review, setReview] = useState(initialReview)
+  useEffect(() => {
+    let alive = true
+    generateWeeklyReview(initialReview.weekStart).then(fresh => {
+      if (!alive) return
+      const merged = { ...fresh, seen: initialReview.seen }
+      setReview(merged)
+      void saveWeeklyReview(merged)
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [initialReview])
+
   const [take, setTake] = useState<string | null>(null)
   const [takeLoading, setTakeLoading] = useState(isAiInsightsAvailable)
   useEffect(() => {
@@ -61,7 +87,7 @@ export default function WeeklyWrapCard({ review, onDone }: Props) {
     let alive = true
     getWeeklyTake(review).then(t => { if (alive) { setTake(t); setTakeLoading(false) } })
     return () => { alive = false }
-  }, [review])
+  }, [review.weekStart, review.stats.workoutCount])
 
   const [sharing, setSharing] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -181,7 +207,7 @@ export default function WeeklyWrapCard({ review, onDone }: Props) {
 
           {focus && (
             <div className="ww-card-focus">
-              <span className="ww-card-focus-label">Focus for next week</span>
+              <span className="ww-card-focus-label">Focus For Next Week</span>
               <span className="ww-card-focus-text">{focus}</span>
             </div>
           )}
@@ -192,7 +218,13 @@ export default function WeeklyWrapCard({ review, onDone }: Props) {
         <h2 className="ww-headline">{review.summary}</h2>
 
         {(takeLoading || take) && (
-          <AiInsight label="Coach's Take" loading={takeLoading} className="ww-ai-take">{take}</AiInsight>
+          <AiInsight label="Coach's Take" loading={takeLoading} className="ww-ai-take">
+            {take && (
+              <ul className="ww-take-points">
+                {takePoints(take).map((t, i) => <li key={i}>{t}</li>)}
+              </ul>
+            )}
+          </AiInsight>
         )}
 
         <div className="ww-actions">

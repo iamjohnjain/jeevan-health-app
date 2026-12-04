@@ -269,9 +269,15 @@ export default function TrendChart({
               <linearGradient id="trend-chip-ring" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stopColor="#FB8A4C" /><stop offset="50%" stopColor="#B06BFF" /><stop offset="100%" stopColor="#5B7FFF" />
               </linearGradient>
+              <filter id="trend-chip-glow" x="-50%" y="-100%" width="200%" height="300%">
+                <feGaussianBlur stdDeviation="2.5" />
+              </filter>
             </defs>
+            {/* Mini glow behind a hollow chip so the target is noticed */}
             <rect x={padX - 4} y={goalY - 8} width={44} height={16} rx={8}
-              fill="var(--chart-chip-glass)" stroke="url(#trend-chip-ring)" strokeWidth="1" strokeDasharray="3 2" />
+              fill="none" stroke="url(#trend-chip-ring)" strokeWidth="2.5" opacity="0.7" filter="url(#trend-chip-glow)" />
+            <rect x={padX - 4} y={goalY - 8} width={44} height={16} rx={8}
+              fill="var(--bg-hollow, var(--bg-card))" stroke="url(#trend-chip-ring)" strokeWidth="1" />
             <text x={padX + 18} y={goalY + 3} textAnchor="middle" fontSize="9" fontWeight="700"
               fill="var(--text-primary)">Target</text>
             <circle cx={w - padX} cy={goalY} r="3" fill={gradient ? '#5B7FFF' : 'var(--accent)'} />

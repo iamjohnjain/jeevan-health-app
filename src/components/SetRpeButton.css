@@ -106,3 +106,5 @@
 
 .rpe-sheet { max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
 .rpe-level { min-height: 46px; padding: 6px 12px; }
+.rpe-chip { font-variant-numeric: tabular-nums; }
+.rpe-chip-k { font-size: 10px; font-weight: 700; letter-spacing: .04em; opacity: .6; margin-right: 4px; }

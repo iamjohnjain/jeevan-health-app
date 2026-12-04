@@ -60,8 +60,8 @@ export async function getDailyNotes(date: string, force = false): Promise<DailyA
 }
 
 /** The coach's take on a finished week. */
-export async function getWeeklyTake(review: { weekStart: string } & object): Promise<string | null> {
-  const r = await cached<{ take: string }>(`weekly:${review.weekStart}`, false, async () => {
+export async function getWeeklyTake(review: { weekStart: string; stats: { workoutCount: number } } & object): Promise<string | null> {
+  const r = await cached<{ take: string }>(`weekly2:${review.weekStart}:${review.stats.workoutCount}`, false, async () => {
     const ctx = await execGetHealthContext()
     return invoke('weekly', { weekReview: review, ...ctx })
   })

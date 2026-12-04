@@ -48,7 +48,7 @@ export const RPE_LEVELS = [
 export const RPE_OPTIONS = RPE_LEVELS.map(l => l.value)
 
 export function rpeLabel(rpe: number): string {
-  if (rpe >= 11) return 'Failed a rep'
+  if (rpe >= 11) return 'Failed A Rep'
   const l = [...RPE_LEVELS].reverse().find(x => rpe >= x.value)
   return l ? l.label : 'Easy'
 }
@@ -113,38 +113,49 @@ export function coachNextSet(lastSession: CoachSet[], current: CoachSet[], equip
     const inc = weightIncrement(equipment, w)
     if (mentionsPain(note)) {
       return { weightLbs: roundTo(w * 0.9, 2.5), reps: r, tone: 'caution', live: true,
-        message: `You noted "${quoteNote(note)}". Go lighter (−10%) or stop if it continues.` }
+        message: `Pain noted. Drop 10% or stop.` }
     }
     if (rpe != null && rpe >= 11) {
       return { weightLbs: roundTo(w * 0.9, 2.5), reps: r, tone: 'ease', live: true,
-        message: `Missed a rep at ${w} lbs. Drop ~10% and get every rep clean.` }
+        message: `Missed a rep. Drop 10%, keep it clean.` }
     }
     if (note && /\b(form (broke|slipped|went)|sloppy|grip (gave|slipp))/i.test(note)) {
       return { weightLbs: roundTo(w * 0.95, 2.5), reps: r, tone: 'caution', live: true,
-        message: `You noted "${quoteNote(note)}". Take ~5% off and keep the form tight.` }
+        message: `Form slipped. Take 5% off.` }
     }
     if (rpe != null) {
       if (rpe <= 7 && inc > 0) {
         return { weightLbs: w + inc, reps: r, tone: 'push', live: true,
-          message: `That set felt easy (RPE ${rpe}). Room to push — add ${inc} lbs.` }
+          message: `Felt easy. Add ${inc} lbs.` }
       }
       if (rpe <= 7) {
         return { weightLbs: w, reps: r + 2, tone: 'push', live: true,
-          message: `That set felt easy (RPE ${rpe}). Try 2 more reps.` }
+          message: `Felt easy. Go for 2 more reps.` }
       }
       if (rpe <= 8.5) {
         return { weightLbs: w, reps: r, tone: 'hold', live: true,
-          message: `RPE ${rpe} — right in the target zone. Repeat it.` }
+          message: `Right in the zone. Repeat it.` }
       }
       if (rpe < 10) {
         return { weightLbs: w, reps: Math.max(1, r - 1), tone: 'hold', live: true,
-          message: `RPE ${rpe} — getting hard. Keep ${w} lbs, it's fine to lose a rep.` }
+          message: `Getting hard. Hold ${w}, lose a rep if needed.` }
       }
       return { weightLbs: roundTo(w * 0.95, 2.5), reps: r, tone: 'ease', live: true,
-        message: `That was max effort. Drop ~5% so the next set stays clean.` }
+        message: `Max effort. Drop 5% next set.` }
     }
-    // No RPE on today's set — fall through to last-session advice below,
-    // but anchored on what was actually lifted today.
+    // No RPE: compare against last session's top set so the hint still
+    // reacts to every number typed.
+    const prevTop = topSet(lastSession)
+    if (prevTop) {
+      if (w > prevTop.weightLbs || (w === prevTop.weightLbs && r > prevTop.reps)) {
+        return { weightLbs: w, reps: r, tone: 'push', live: true, message: `Beat last time. Hold ${w} lbs.` }
+      }
+      if (w === prevTop.weightLbs && r === prevTop.reps) {
+        return { weightLbs: w, reps: r + 1, tone: 'push', live: true, message: `Matched last time. Go for ${r + 1}.` }
+      }
+      return { weightLbs: prevTop.weightLbs, reps: prevTop.reps, tone: 'hold', live: true,
+        message: `Build to ${prevTop.weightLbs} × ${prevTop.reps}.` }
+    }
   }
 
   // ── Before the first working set: plan from last session ──
@@ -152,41 +163,39 @@ export function coachNextSet(lastSession: CoachSet[], current: CoachSet[], equip
   if (!top) {
     if (!latest) return null
     return { weightLbs: latest.weightLbs, reps: latest.reps, tone: 'hold', live: true,
-      message: 'Rate a set (RPE) and hints will adapt as you go.' }
+      message: 'Rate the set and hints will adapt.' }
   }
   const { weightLbs: w, reps: r, rpe } = top
   const inc = weightIncrement(equipment, w)
-  const lastNote = lastSession.map(s => s.note).find(n => n && n.trim())
   const anyPain = lastSession.some(s => mentionsPain(s.note))
   const prefix = `Last time: ${w} lbs × ${r}${rpe != null ? ` @ RPE ${rpe}` : ''}.`
 
   if (anyPain) {
     return { weightLbs: w, reps: r, tone: 'caution', live: false,
-      message: `${prefix} You noted "${quoteNote(lastSession.find(s => mentionsPain(s.note))?.note)}" — hold the weight and see how it feels.` }
+      message: `${prefix} You noted "${quoteNote(lastSession.find(s => mentionsPain(s.note))?.note)}" — hold the weight.` }
   }
 
   let hint: CoachHint
   if (rpe != null) {
     if (rpe <= 7 && inc > 0) {
-      hint = { weightLbs: w + inc, reps: r, tone: 'push', live: false, message: `${prefix} Felt easy — add ${inc} lbs.` }
+      hint = { weightLbs: w + inc, reps: r, tone: 'push', live: false, message: `${prefix} Felt easy. Add ${inc} lbs.` }
     } else if (rpe <= 8.5) {
       hint = r >= 8 && inc > 0
-        ? { weightLbs: w + inc, reps: Math.max(r - 2, 5), tone: 'push', live: false, message: `${prefix} Ready to add weight — a couple fewer reps is fine.` }
-        : { weightLbs: w, reps: r + 1, tone: 'push', live: false, message: `${prefix} Aim for one more rep.` }
+        ? { weightLbs: w + inc, reps: Math.max(r - 2, 5), tone: 'push', live: false, message: `${prefix} Ready to add weight.` }
+        : { weightLbs: w, reps: r + 1, tone: 'push', live: false, message: `${prefix} Aim for 1 more rep.` }
     } else if (rpe < 10) {
-      hint = { weightLbs: w, reps: r, tone: 'hold', live: false, message: `${prefix} That was hard — match it before adding weight.` }
+      hint = { weightLbs: w, reps: r, tone: 'hold', live: false, message: `${prefix} Match it before adding weight.` }
     } else if (rpe >= 11) {
-      hint = { weightLbs: roundTo(w * 0.9, 2.5), reps: r, tone: 'ease', live: false, message: `${prefix} You missed a rep — start ~10% lighter.` }
+      hint = { weightLbs: roundTo(w * 0.9, 2.5), reps: r, tone: 'ease', live: false, message: `${prefix} Start 10% lighter.` }
     } else {
-      hint = { weightLbs: roundTo(w * 0.95, 2.5), reps: r, tone: 'ease', live: false, message: `${prefix} Max effort last time — start ~5% lighter and build up.` }
+      hint = { weightLbs: roundTo(w * 0.95, 2.5), reps: r, tone: 'ease', live: false, message: `${prefix} Start 5% lighter, build up.` }
     }
   } else if (r >= 8 && inc > 0) {
     hint = { weightLbs: w + inc, reps: r, tone: 'push', live: false, message: `${prefix} Ready to add weight.` }
   } else if (r >= 8) {
-    hint = { weightLbs: w, reps: r + 1, tone: 'push', live: false, message: `${prefix} Try one more rep.` }
+    hint = { weightLbs: w, reps: r + 1, tone: 'push', live: false, message: `${prefix} Try 1 more rep.` }
   } else {
-    hint = { weightLbs: w, reps: r + 1, tone: 'hold', live: false, message: `${prefix} Hold the weight, aim for one more rep.` }
+    hint = { weightLbs: w, reps: r + 1, tone: 'hold', live: false, message: `${prefix} Hold the weight, add a rep.` }
   }
-  if (lastNote) hint.message += ` Your note: "${quoteNote(lastNote)}"`
   return hint
 }

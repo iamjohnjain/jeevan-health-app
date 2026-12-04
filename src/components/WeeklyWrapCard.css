@@ -242,3 +242,13 @@
 }
 
 .ww-ai-take { width: 100%; text-align: left; }
+
+/* Coach's Take — one short point per line, rainbow bullets */
+.ww-take-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ww-take-points li { position: relative; padding-left: 18px; line-height: 1.45; }
+.ww-take-points li::before {
+  content: ''; position: absolute; left: 2px; top: .55em; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--gradient-ring); box-shadow: 0 0 6px rgba(166,107,245,.6);
+}
+.ww-card-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 12px; }
+.ww-card-stat { min-width: 0; }

@@ -1,3 +1,4 @@
+import ExerciseIcon from '../components/icons/ExerciseIcon'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Search, TrendingUp, Award, Camera, Info, X, Dumbbell, ChevronRight, ChevronLeft } from 'lucide-react'
 import { getExerciseHistory, getExerciseLibrary, getExerciseGroups } from '../db/trainingStore'
@@ -356,7 +357,7 @@ function PrTrackingSection() {
             allPRs.map(({ name, heaviestWeightLbs, heaviestReps, bestDayVolume, variants }) => (
               <button key={name} className="wpr-all-list-row" onClick={() => handleSelect(name)}
                 aria-label={`${name}: heaviest ${heaviestWeightLbs} lb for ${heaviestReps}, best day volume ${bestDayVolume} lb`}>
-                <span className="wpr-row-icon" aria-hidden="true"><Dumbbell size={16} /></span>
+                <span className="wpr-row-icon" aria-hidden="true"><ExerciseIcon name={name} size={24} /></span>
                 <span className="wpr-row-main">
                   <span className="wpr-all-list-name">{name}</span>
                   <span className="wpr-row-sub">

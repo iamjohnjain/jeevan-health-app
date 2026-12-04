@@ -25,7 +25,9 @@ export default function SetRpeButton({ rpe, note, setLabel, onChange }: Props) {
         onClick={() => setOpen(true)}
         aria-label={rpe != null ? `Effort: ${rpeLabel(rpe)}${note ? ', has note' : ''}. Edit` : 'Rate effort and add a note'}
       >
-        {rpe != null ? <>{rpeLabel(rpe)}</> : <><Gauge size={12} />Effort</>}
+        {rpe != null
+          ? <><span className="rpe-chip-k">RPE</span>{rpe >= 11 ? '✕' : rpe}</>
+          : <><Gauge size={12} />RPE</>}
         {note?.trim() && <span className="rpe-chip-dot" aria-hidden="true" />}
       </button>
       {open && (
@@ -70,7 +72,7 @@ function RpeSheet({ rpe, note, onSave, onClose }: {
           ))}
         </div>
 
-        <label className="rpe-note-label" htmlFor="rpe-note">Note · used for your next set</label>
+        <label className="rpe-note-label" htmlFor="rpe-note">Note · Used For Your Next Set</label>
         <textarea id="rpe-note" className="rpe-note" rows={2} maxLength={200}
           placeholder="e.g. form broke on the last rep, grip slipping, felt fast"
           value={text} onChange={e => setText(e.target.value)} />

@@ -22,8 +22,8 @@ describe('coachNextSet — planning from last session', () => {
     expect(h.tone).toBe('caution')
     expect(h.weightLbs).toBe(200)
   })
-  it('quotes the user note in the hint', () => {
-    expect(coachNextSet(last(100, 10, 8, 'grip slipping'), [], 'dumbbell')!.message).toContain('grip slipping')
+  it('keeps hints short', () => {
+    expect(coachNextSet(last(100, 10, 8, 'grip slipping'), [], 'dumbbell')!.message.length).toBeLessThan(60)
   })
   it('uses a realistic dumbbell step (2.5 lb on a 50 lb dumbbell, not +10%)', () => {
     expect(coachNextSet(last(50, 6, 7), [], 'dumbbell')!.weightLbs).toBe(52.5)
@@ -54,8 +54,11 @@ describe('coachNextSet — live, adapting within the workout', () => {
     expect(coachNextSet(last(200, 5, 7), [{ weightLbs: 95, reps: 10, rpe: 5, isWarmup: true }], 'barbell'))
       .toMatchObject({ weightLbs: 210, live: false })
   })
-  it('skipping RPE today still gives last-session advice', () => {
-    expect(coachNextSet(last(200, 5, 7), [{ weightLbs: 200, reps: 5 }], 'barbell')).toMatchObject({ weightLbs: 210 })
+  it('without RPE, reacts to matching last time', () => {
+    expect(coachNextSet(last(200, 5, 7), [{ weightLbs: 200, reps: 5 }], 'barbell')).toMatchObject({ weightLbs: 200, reps: 6, live: true })
+  })
+  it('without RPE, notices beating last time', () => {
+    expect(coachNextSet(last(200, 5, 7), [{ weightLbs: 210, reps: 5 }], 'barbell')!.message).toMatch(/Beat last time/)
   })
   it('returns null with no history and nothing logged', () => {
     expect(coachNextSet([], [], 'barbell')).toBeNull()
