@@ -1412,6 +1412,18 @@
 }
 @media (hover: hover) { .wc-timer-preset:hover { background: var(--bg-tertiary); color: var(--text-primary); } }
 
+/* Two-mode timer popover: countdown wheels or a tap-to-start stopwatch. */
+.wc-timer-picker { width: 200px; gap: 8px; padding: 8px; }
+.wc-timer-tabs { display: flex; gap: 2px; padding: 2px; background: var(--bg-tertiary); border-radius: 9px; }
+.wc-timer-tab { flex: 1; padding: 6px 0; border: none; border-radius: 7px; background: none; color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.wc-timer-tab.is-active { background: var(--bg-elevated); color: var(--text-primary); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.wc-timer-wheels { display: flex; align-items: flex-start; gap: 6px; }
+.wc-timer-wheel { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--text-tertiary); }
+.wc-timer-colon { padding-top: 36px; font-weight: 700; color: var(--text-secondary); }
+.wc-timer-sw-face { text-align: center; font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); padding: 22px 0; }
+.wc-timer-start { min-height: 40px; border: none; border-radius: 10px; background: var(--accent, #A66BF5); color: #fff; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wc-timer-start:disabled { opacity: .45; }
+
 .wc-icon-btn--timer-active {
   width: auto;
   padding: 0 10px;

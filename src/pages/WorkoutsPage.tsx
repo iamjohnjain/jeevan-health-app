@@ -58,7 +58,8 @@ function todayStr() { return localDateStr() }
 
 // Rest-timer duration choices — short compound-lift rests up through a
 // longer break, rather than always silently starting a fixed 90s.
-const REST_TIMER_PRESETS = [30, 60, 90, 120, 180, 300]
+const TIMER_MINUTES = Array.from({ length: 31 }, (_, i) => String(i))
+const TIMER_SECONDS = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'))
 
 const DOW_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -463,8 +464,12 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
   // empty card), same persisted timer `ActiveWorkout` uses, so starting it
   // from either place behaves the same and survives a reload.
   const hasLoggedSets = exercises.some(ex => ex.sets.length > 0)
-  const { restSecs, start: startRest, stop: stopRest } = useRestTimer(() => {})
+  const { restSecs, start: startRest, elapsedSecs, startStopwatch, stopAll: stopRest } = useRestTimer(() => {})
   const [showTimerPicker, setShowTimerPicker] = useState(false)
+  const [timerMode, setTimerMode] = useState<'stopwatch' | 'countdown'>('countdown')
+  const [cdMin, setCdMin] = useState('1')
+  const [cdSec, setCdSec] = useState('30')
+  const cdTotal = Number(cdMin) * 60 + Number(cdSec)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -538,20 +543,43 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
             </div>
             <div className="wk-flat-header-actions">
               {hasLoggedSets && (
-                restSecs != null ? (
-                  <button className="wc-icon-btn wc-icon-btn--timer-active" onClick={stopRest} title="Stop rest timer">
-                    {formatRestTime(restSecs)}
+                restSecs != null || elapsedSecs != null ? (
+                  <button className={`wc-icon-btn wc-icon-btn--timer-active ${elapsedSecs != null ? 'wc-icon-btn--stopwatch' : ''}`} onClick={stopRest}
+                    title={elapsedSecs != null ? 'Stop stopwatch' : 'Stop rest timer'}>
+                    {formatRestTime(restSecs ?? elapsedSecs ?? 0)}
                   </button>
                 ) : (
                   <div className="wc-timer-picker-wrap">
-                    <button className="wc-icon-btn" onClick={() => setShowTimerPicker(v => !v)} title="Start rest timer"><Timer size={14} /></button>
+                    <button className="wc-icon-btn" onClick={() => setShowTimerPicker(v => !v)} title="Timer"><Timer size={14} /></button>
                     {showTimerPicker && (
                       <div className="wc-timer-picker" onClick={e => e.stopPropagation()}>
-                        {REST_TIMER_PRESETS.map(secs => (
-                          <button key={secs} className="wc-timer-preset" onClick={() => { startRest(secs); setShowTimerPicker(false) }}>
-                            {formatRestTime(secs)}
-                          </button>
-                        ))}
+                        <div className="wc-timer-tabs" role="tablist">
+                          <button role="tab" aria-selected={timerMode === 'countdown'} className={`wc-timer-tab ${timerMode === 'countdown' ? 'is-active' : ''}`} onClick={() => setTimerMode('countdown')}>Countdown</button>
+                          <button role="tab" aria-selected={timerMode === 'stopwatch'} className={`wc-timer-tab ${timerMode === 'stopwatch' ? 'is-active' : ''}`} onClick={() => setTimerMode('stopwatch')}>Stopwatch</button>
+                        </div>
+                        {timerMode === 'countdown' ? (
+                          <>
+                            <div className="wc-timer-wheels">
+                              <div className="wc-timer-wheel">
+                                <WheelPicker values={TIMER_MINUTES} value={cdMin} onChange={v => setCdMin(String(v))} itemHeight={34} visibleCount={3} />
+                                <span>min</span>
+                              </div>
+                              <span className="wc-timer-colon">:</span>
+                              <div className="wc-timer-wheel">
+                                <WheelPicker values={TIMER_SECONDS} value={cdSec} onChange={v => setCdSec(String(v))} itemHeight={34} visibleCount={3} />
+                                <span>sec</span>
+                              </div>
+                            </div>
+                            <button className="wc-timer-start" disabled={cdTotal === 0} onClick={() => { startRest(cdTotal); setShowTimerPicker(false) }}>
+                              Start {formatRestTime(cdTotal)}
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <div className="wc-timer-sw-face">0:00</div>
+                            <button className="wc-timer-start" onClick={() => { startStopwatch(); setShowTimerPicker(false) }}>Start stopwatch</button>
+                          </>
+                        )}
                       </div>
                     )}
                   </div>

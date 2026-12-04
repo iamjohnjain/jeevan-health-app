@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { getSetting, setSetting } from '../db'
 
 const REST_TIMER_END_AT_KEY = 'restTimer.endAt'
+const STOPWATCH_START_AT_KEY = 'restTimer.stopwatchStartAt'
 
 /** Tracked as a wall-clock end timestamp (persisted to the same IndexedDB
     settings store the rest of the app uses), not a plain decrementing
@@ -21,6 +22,16 @@ export function useRestTimer(onDone: () => void) {
   const [restSecs, setRestSecs] = useState<number | null>(null)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const endAtRef = useRef<number | null>(null)
+  // Count-up stopwatch: same wall-clock approach, persisted start time.
+  const [elapsedSecs, setElapsedSecs] = useState<number | null>(null)
+  const swRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  function runStopwatch(startAt: number) {
+    if (swRef.current) clearInterval(swRef.current)
+    const t = () => setElapsedSecs(Math.max(0, Math.floor((Date.now() - startAt) / 1000)))
+    t()
+    swRef.current = setInterval(t, 1000)
+  }
 
   function tick() {
     const endAt = endAtRef.current
@@ -52,14 +63,34 @@ export function useRestTimer(onDone: () => void) {
       if (cancelled || endAt == null || endAt <= Date.now()) return
       runFrom(endAt)
     })
+    getSetting<number | null>(STOPWATCH_START_AT_KEY, null).then(startAt => {
+      if (cancelled || startAt == null) return
+      runStopwatch(startAt)
+    })
     return () => {
       cancelled = true
       if (timerRef.current) clearInterval(timerRef.current)
+      if (swRef.current) clearInterval(swRef.current)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  function clearStopwatch() {
+    if (swRef.current) clearInterval(swRef.current)
+    swRef.current = null
+    setElapsedSecs(null)
+    void setSetting(STOPWATCH_START_AT_KEY, null)
+  }
+
+  function startStopwatch() {
+    stop()
+    const startAt = Date.now()
+    void setSetting(STOPWATCH_START_AT_KEY, startAt)
+    runStopwatch(startAt)
+  }
+
   function start(secs = 90) {
+    clearStopwatch()
     const endAt = Date.now() + secs * 1000
     void setSetting(REST_TIMER_END_AT_KEY, endAt)
     runFrom(endAt)
@@ -73,7 +104,9 @@ export function useRestTimer(onDone: () => void) {
     void setSetting(REST_TIMER_END_AT_KEY, null)
   }
 
-  return { restSecs, start, stop }
+  function stopAll() { stop(); clearStopwatch() }
+
+  return { restSecs, start, stop, elapsedSecs, startStopwatch, stopAll }
 }
 
 export function formatRestTime(s: number): string {
