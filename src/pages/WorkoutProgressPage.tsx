@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Search, TrendingUp, Award, Camera, Info, X, Dumbbell } from 'lucide-react'
+import { Search, TrendingUp, Award, Camera, Info, X, Dumbbell, ChevronRight } from 'lucide-react'
 import { getExerciseHistory, getExerciseLibrary } from '../db/trainingStore'
 import type { ExerciseHistory } from '../db/trainingStore'
 import { getAllTimePRDetails } from '../db/workoutStore'
@@ -22,126 +22,161 @@ const EQ_ORDER = ['barbell', 'dumbbell', 'machine', 'cable', 'smith', 'bodyweigh
 const SHORT_DATE = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
 const fmtShort = (d: string) => SHORT_DATE.format(new Date(d + 'T12:00:00'))
 
-/** e1RM over time: every working set is a faint dot, each session's best
-    per equipment is a solid dot joined by that equipment's line. */
-function E1rmChart({ history }: { history: ExerciseHistory }) {
-  const [active, setActive] = useState<string | null>(null)
-  const [picked, setPicked] = useState<{ date: string; eq: string } | null>(null)
-  const sessions = [...history.sessions].reverse() // oldest first
-  type Pt = { date: string; e1rm: number; eq: string; reps: number; w: number }
-  const sets: Pt[] = []
+type SetPt = { date: string; eq: string; reps: number; w: number; e1rm: number }
+type Metric = 'weight' | 'e1rm'
+
+/** Every working set of an exercise, oldest session first. */
+function collectSets(history: ExerciseHistory) {
+  const sessions = [...history.sessions].reverse()
+  const sets: SetPt[] = []
   for (const s of sessions) for (const st of s.sets) {
     if ((st as { isWarmup?: boolean }).isWarmup || !st.reps || !st.weightLbs) continue
     sets.push({ date: s.date, eq: st.equipment || 'other', reps: st.reps, w: st.weightLbs,
       e1rm: Math.round(st.e1rm ?? st.weightLbs * (1 + st.reps / 30)) })
   }
-  if (!sets.length) return null
-  const dates = [...new Set(sessions.map(s => s.date))]
+  const dates = [...new Set(sets.map(p => p.date))]
   const eqs = EQ_ORDER.filter(e => sets.some(p => p.eq === e))
-  const lines = eqs.map(eq => ({
-    eq,
-    pts: dates.map(d => sets.filter(p => p.date === d && p.eq === eq).sort((x, y) => y.e1rm - x.e1rm)[0]).filter(Boolean) as Pt[],
-  }))
+  return { sets, dates, eqs }
+}
+
+/** One line chart. Drag (or tap, or ←/→ when focused) to scrub between
+    sessions; the scrub position is shared with the other chart. */
+function LiftChart({ data, metric, active, idx, setIdx, height, title }: {
+  data: ReturnType<typeof collectSets>; metric: Metric; active: string | null
+  idx: number; setIdx: (i: number) => void; height: number; title: string
+}) {
+  const svgRef = useRef<SVGSVGElement>(null)
+  const dragging = useRef(false)
+  const { sets, dates, eqs } = data
+  const val = (p: SetPt) => metric === 'weight' ? p.w : p.e1rm
   const shown = (eq: string) => !active || active === eq
-  const vals = sets.filter(p => shown(p.eq)).map(p => p.e1rm)
+  const visible = sets.filter(p => shown(p.eq))
+  const lines = eqs.filter(shown).map(eq => ({
+    eq,
+    pts: dates.map(d => visible.filter(p => p.date === d && p.eq === eq).sort((x, y) => val(y) - val(x))[0]).filter(Boolean) as SetPt[],
+  }))
+  const vals = visible.map(val)
+  if (!vals.length) return null
   let lo = Math.min(...vals), hi = Math.max(...vals)
   const padV = Math.max(5, (hi - lo) * 0.12); lo = Math.max(0, Math.floor((lo - padV) / 5) * 5); hi = Math.ceil((hi + padV) / 5) * 5
-  const W = 320, H = 180, L = 46, R = 10, T = 10, B = 24
+  const W = 320, H = height, L = 46, R = 12, T = 10, B = 22
   const x = (d: string) => dates.length === 1 ? (L + W - R) / 2 : L + dates.indexOf(d) / (dates.length - 1) * (W - L - R)
   const y = (v: number) => T + (1 - (v - lo) / (hi - lo || 1)) * (H - T - B)
-  const ticks = [lo, Math.round((lo + hi) / 2), hi]
-  const pr = Math.max(...vals)
-  const shownCount = lines.filter(l => shown(l.eq)).length
-  const pickedPt = picked ? lines.find(l => l.eq === picked.eq)?.pts.find(p => p.date === picked.date) : undefined
-  const firstBest = lines[0]?.pts[0], lastBest = lines[0]?.pts[lines[0].pts.length - 1]
-  const summary = `${history.name}: ${dates.length} sessions from ${fmtShort(dates[0])} to ${fmtShort(dates[dates.length - 1])}. `
-    + (firstBest && lastBest ? `${EQUIPMENT_LABEL[lines[0].eq as EquipmentId] ?? 'Best'} e1RM went from ${firstBest.e1rm} to ${lastBest.e1rm} lb. ` : '')
-    + `All-time best ${pr} lb.`
+  const best = Math.max(...vals)
+  const single = lines.length === 1
+  const gid = `wpr-${metric}`
+  function idxFromEvent(e: React.PointerEvent) {
+    const r = svgRef.current!.getBoundingClientRect()
+    const vx = (e.clientX - r.left) / r.width * W
+    if (dates.length === 1) return 0
+    const t = (vx - L) / (W - L - R) * (dates.length - 1)
+    return Math.max(0, Math.min(dates.length - 1, Math.round(t)))
+  }
+  const sel = dates[idx]
   return (
-    <div className="wpr-chart">
-      <div className="wpr-chart-readout" aria-live="polite">
-        {pickedPt ? (
-          <>
-            <span className="wpr-legend-dot" style={{ background: EQ_COLOR[picked!.eq] }} />
-            <strong>{pickedPt.e1rm} lb</strong>
-            <span>{pickedPt.w} × {pickedPt.reps} · {fmtShort(pickedPt.date)}</span>
-          </>
-        ) : <span>Tap a dot for the set behind it</span>}
-      </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="wpr-chart-svg" aria-label={summary}>
+    <figure className={`wpr-lchart wpr-lchart--${metric}`}>
+      <figcaption className="wpr-lchart-title">{title}</figcaption>
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="wpr-chart-svg wpr-scrub" tabIndex={0}
+        role="slider" aria-label={`${title}. Use left and right arrows to move between sessions.`}
+        aria-valuemin={1} aria-valuemax={dates.length} aria-valuenow={idx + 1}
+        aria-valuetext={sel ? `${fmtShort(sel)}` : undefined}
+        onPointerDown={e => { dragging.current = true; (e.target as Element).setPointerCapture?.(e.pointerId); setIdx(idxFromEvent(e)) }}
+        onPointerMove={e => { if (dragging.current) setIdx(idxFromEvent(e)) }}
+        onPointerUp={() => { dragging.current = false }} onPointerCancel={() => { dragging.current = false }}
+        onKeyDown={e => {
+          if (e.key === 'ArrowLeft') { e.preventDefault(); setIdx(Math.max(0, idx - 1)) }
+          if (e.key === 'ArrowRight') { e.preventDefault(); setIdx(Math.min(dates.length - 1, idx + 1)) }
+        }}>
         <defs>
-          <linearGradient id="wpr-line-grad" x1="0" y1="0" x2="1" y2="0">
+          <linearGradient id={`${gid}-line`} x1="0" y1="0" x2="1" y2="0">
             <stop offset="0" stopColor="#FB8A4C" /><stop offset=".55" stopColor="#A66BF5" /><stop offset="1" stopColor="#5B7FFF" />
           </linearGradient>
-          <linearGradient id="wpr-area-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#A66BF5" stopOpacity=".28" /><stop offset="1" stopColor="#A66BF5" stopOpacity="0" />
+          <linearGradient id={`${gid}-area`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#A66BF5" stopOpacity={metric === 'weight' ? .3 : .14} /><stop offset="1" stopColor="#A66BF5" stopOpacity="0" />
           </linearGradient>
         </defs>
-        {ticks.map(t => (
+        {[lo, Math.round((lo + hi) / 2), hi].map(t => (
           <g key={t}>
             <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="wpr-chart-grid" />
             <text x={L - 6} y={y(t) + 3} className="wpr-chart-tick" textAnchor="end">{t === hi ? `${t} lb` : t}</text>
           </g>
         ))}
-        <line x1={L} x2={W - R} y1={y(pr)} y2={y(pr)} className="wpr-chart-pr" />
-        {sets.filter(p => shown(p.eq)).map((p, i) => (
-          <circle key={i} cx={x(p.date)} cy={y(p.e1rm)} r={2.4} fill={EQ_COLOR[p.eq]} opacity={0.3} />
-        ))}
-        {(() => {
-          const prim = lines.filter(l => shown(l.eq))[0]
-          if (!prim || prim.pts.length < 2) return null
-          const pts = prim.pts.map(p => `${x(p.date)},${y(p.e1rm)}`)
-          return <polygon points={`${x(prim.pts[0].date)},${H - B} ${pts.join(' ')} ${x(prim.pts[prim.pts.length - 1].date)},${H - B}`} fill="url(#wpr-area-grad)" />
-        })()}
-        {lines.filter(l => shown(l.eq)).map((l, li) => (
+        <line x1={L} x2={W - R} y1={y(best)} y2={y(best)} className="wpr-chart-pr" />
+        {single && lines[0].pts.length > 1 && (
+          <polygon fill={`url(#${gid}-area)`}
+            points={`${x(lines[0].pts[0].date)},${H - B} ${lines[0].pts.map(p => `${x(p.date)},${y(val(p))}`).join(' ')} ${x(lines[0].pts[lines[0].pts.length - 1].date)},${H - B}`} />
+        )}
+        {visible.map((p, i) => <circle key={i} cx={x(p.date)} cy={y(val(p))} r={2.2} fill={EQ_COLOR[p.eq]} opacity={0.3} />)}
+        {lines.map(l => (
           <g key={l.eq}>
             {l.pts.length > 1 && (
-              <polyline fill="none" stroke={li === 0 && shownCount === 1 ? 'url(#wpr-line-grad)' : EQ_COLOR[l.eq]} strokeWidth={2.6} strokeDasharray={EQ_DASH[l.eq]} strokeLinejoin="round" strokeLinecap="round"
-                points={l.pts.map(p => `${x(p.date)},${y(p.e1rm)}`).join(' ')} />
+              <polyline fill="none" stroke={single ? `url(#${gid}-line)` : EQ_COLOR[l.eq]} strokeDasharray={EQ_DASH[l.eq]}
+                strokeWidth={metric === 'weight' ? 2.8 : 2} strokeLinejoin="round" strokeLinecap="round"
+                points={l.pts.map(p => `${x(p.date)},${y(val(p))}`).join(' ')} />
             )}
-            {l.pts.map(p => {
-              const isPicked = picked?.date === p.date && picked.eq === l.eq
-              return (
-                <g key={p.date} className="wpr-chart-pt" role="button" tabIndex={0}
-                  aria-label={`${EQUIPMENT_LABEL[l.eq as EquipmentId] ?? 'Other'}, ${fmtShort(p.date)}: ${p.w} lb for ${p.reps} reps, ${p.e1rm} lb e1RM`}
-                  aria-pressed={isPicked}
-                  onClick={() => setPicked(isPicked ? null : { date: p.date, eq: l.eq })}
-                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPicked(isPicked ? null : { date: p.date, eq: l.eq }) } }}>
-                  <circle cx={x(p.date)} cy={y(p.e1rm)} r={16} fill="transparent" />
-                  {isPicked && <circle cx={x(p.date)} cy={y(p.e1rm)} r={8} fill="none" stroke={EQ_COLOR[l.eq]} strokeWidth={1.5} opacity={0.6} />}
-                  <circle cx={x(p.date)} cy={y(p.e1rm)} r={p.e1rm === pr ? 5 : 4}
-                    fill={EQ_COLOR[l.eq]} stroke="var(--bg-card)" strokeWidth={1.5} />
-                </g>
-              )
-            })}
+            {l.pts.map(p => (
+              <circle key={p.date} cx={x(p.date)} cy={y(val(p))} r={p.date === sel ? 5.5 : 3.6}
+                fill={EQ_COLOR[l.eq]} stroke="var(--bg-card)" strokeWidth={1.5} />
+            ))}
           </g>
         ))}
-        <text x={L} y={H - 6} className="wpr-chart-tick">{fmtShort(dates[0])}</text>
-        {dates.length > 1 && <text x={W - R} y={H - 6} className="wpr-chart-tick" textAnchor="end">{fmtShort(dates[dates.length - 1])}</text>}
+        {sel && <line x1={x(sel)} x2={x(sel)} y1={T} y2={H - B} className="wpr-scrub-line" />}
+        <text x={L} y={H - 5} className="wpr-chart-tick">{fmtShort(dates[0])}</text>
+        {dates.length > 1 && <text x={W - R} y={H - 5} className="wpr-chart-tick" textAnchor="end">{fmtShort(dates[dates.length - 1])}</text>}
       </svg>
-      <div className="wpr-chart-legend">
-        {eqs.map(eq => (
-          <button key={eq} aria-pressed={active === eq} className={`wpr-legend-chip ${active === eq ? 'is-on' : ''} ${active && active !== eq ? 'is-dim' : ''}`}
-            onClick={() => setActive(a => a === eq ? null : eq)}>
-            <svg width="18" height="8" aria-hidden="true"><line x1="1" y1="4" x2="17" y2="4" stroke={EQ_COLOR[eq]} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={EQ_DASH[eq]} /></svg>
-            {eq === 'other' ? 'Other' : EQUIPMENT_LABEL[eq as EquipmentId]}
-          </button>
-        ))}
-        <span className="wpr-legend-note">Solid dots: session best · faint dots: every set · dashed line: all-time PR</span>
+    </figure>
+  )
+}
+
+/** Weight lifted (the evidence) as the main chart, estimated 1RM below it. */
+function ProgressCharts({ history }: { history: ExerciseHistory }) {
+  const data = collectSets(history)
+  const [idx, setIdx] = useState(data.dates.length - 1)
+  const [active, setActive] = useState<string | null>(null)
+  if (!data.sets.length) return null
+  const sel = data.dates[Math.min(idx, data.dates.length - 1)]
+  const daySets = data.sets.filter(p => p.date === sel && (!active || p.eq === active))
+  const top = daySets.reduce((m, p) => p.w > m.w ? p : m, daySets[0] ?? data.sets[0])
+  const bestE = Math.max(0, ...daySets.map(p => p.e1rm))
+  return (
+    <div className="wpr-charts">
+      <div className="wpr-scrub-readout" aria-live="polite">
+        <div className="wpr-scrub-head">
+          <span className="wpr-scrub-date">{fmtShort(sel)}</span>
+          <span className="wpr-scrub-top"><strong>{top.w}</strong> lb × {top.reps}</span>
+        </div>
+        <div className="wpr-scrub-sets">
+          {daySets.map((p, i) => (
+            <span key={i} className={`wpr-set-chip ${p === top ? 'is-top' : ''}`}>
+              <span className="wpr-legend-dot" style={{ background: EQ_COLOR[p.eq] }} />{p.w} × {p.reps}
+            </span>
+          ))}
+        </div>
+        <span className="wpr-scrub-est">Est. 1RM {bestE} lb</span>
       </div>
+      <LiftChart data={data} metric="weight" active={active} idx={idx} setIdx={setIdx} height={190} title="Weight lifted · heaviest set" />
+      <LiftChart data={data} metric="e1rm" active={active} idx={idx} setIdx={setIdx} height={120} title="Estimated 1RM · Epley" />
+      {data.eqs.length > 1 && (
+        <div className="wpr-chart-legend">
+          {data.eqs.map(eq => (
+            <button key={eq} aria-pressed={active === eq} className={`wpr-legend-chip ${active === eq ? 'is-on' : ''} ${active && active !== eq ? 'is-dim' : ''}`}
+              onClick={() => setActive(a => a === eq ? null : eq)}>
+              <svg width="18" height="8" aria-hidden="true"><line x1="1" y1="4" x2="17" y2="4" stroke={EQ_COLOR[eq]} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={EQ_DASH[eq]} /></svg>
+              {eq === 'other' ? 'Other' : EQUIPMENT_LABEL[eq as EquipmentId]}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="wpr-chart-hint">Drag across a chart to see each session's sets</p>
     </div>
   )
 }
 
 function HistoryCard({ history }: { history: ExerciseHistory }) {
-  const sessions = history.sessions.slice(0, 10)
-  const first = sessions[sessions.length - 1]
-  const latest = sessions[0]
-  const improvement = first && latest && first.bestE1RM > 0
-    ? ((latest.bestE1RM - first.bestE1RM) / first.bestE1RM * 100)
-    : null
-
-  const prDate = history.sessions.find(s => s.bestE1RM === history.allTimePR)?.date
+  const all = collectSets(history).sets
+  const heaviest = all.reduce<SetPt | undefined>((m, p) => !m || p.w > m.w || (p.w === m.w && p.reps > m.reps) ? p : m, undefined)
+  const lastDate = all.length ? all[all.length - 1].date : undefined
+  const lastTop = all.filter(p => p.date === lastDate).reduce<SetPt | undefined>((m, p) => !m || p.w > m.w ? p : m, undefined)
   return (
     <div className="wpr-card wpr-card--hero">
       <div className="wpr-card-header">
@@ -154,25 +189,23 @@ function HistoryCard({ history }: { history: ExerciseHistory }) {
 
       <div className="wpr-stats">
         <div className="wpr-stat wpr-stat--pr">
-          <span className="wpr-stat-label"><Award size={12} aria-hidden="true" /> Best</span>
-          <span className="wpr-stat-value wpr-gradient-text">{history.allTimePR || '—'}<small> lb</small></span>
-          {prDate && <span className="wpr-stat-sub">{fmtShort(prDate)}</span>}
+          <span className="wpr-stat-label"><Award size={12} aria-hidden="true" /> Heaviest</span>
+          <span className="wpr-stat-value wpr-gradient-text">{heaviest?.w ?? '—'}<small> lb</small></span>
+          {heaviest && <span className="wpr-stat-sub">× {heaviest.reps} · {fmtShort(heaviest.date)}</span>}
         </div>
         <div className="wpr-stat">
           <span className="wpr-stat-label">Latest</span>
-          <span className="wpr-stat-value">{latest?.bestE1RM || '—'}<small> lb</small></span>
-          {latest && <span className="wpr-stat-sub">{fmtShort(latest.date)}</span>}
+          <span className="wpr-stat-value">{lastTop?.w ?? '—'}<small> lb</small></span>
+          {lastTop && <span className="wpr-stat-sub">× {lastTop.reps} · {fmtShort(lastTop.date)}</span>}
         </div>
         <div className="wpr-stat">
-          <span className="wpr-stat-label">Change</span>
-          <span className={`wpr-stat-value ${improvement == null ? '' : improvement >= 0 ? 'is-up' : 'is-down'}`}>
-            {improvement == null ? '—' : `${improvement > 0 ? '+' : ''}${improvement.toFixed(0)}%`}
-          </span>
-          <span className="wpr-stat-sub">{improvement == null ? '' : improvement >= 0 ? 'Trending up' : 'Below first'}</span>
+          <span className="wpr-stat-label">Est. 1RM</span>
+          <span className="wpr-stat-value wpr-stat-value--muted">{history.allTimePR || '—'}<small> lb</small></span>
+          <span className="wpr-stat-sub">Estimate</span>
         </div>
       </div>
 
-      <E1rmChart history={history} />
+      <ProgressCharts history={history} />
 
       <div className="wpr-suggestion">
         <span className="wpr-sugg-badge" aria-hidden="true"><TrendingUp size={14} /></span>
@@ -305,18 +338,17 @@ function PrTrackingSection() {
             </div>
           ) : (
             allPRs.map(({ name, bestE1RM, heaviestWeightLbs }) => (
-              <button key={name} className="wpr-all-list-row" onClick={() => handleSelect(name)}>
-                <span className="wpr-all-list-name">{name}</span>
-                <span className="wpr-all-list-stats">
-                  <span className="wpr-all-list-heaviest">
-                    <Dumbbell size={12} className="wpr-pr-icon" />
-                    {heaviestWeightLbs > 0 ? `${heaviestWeightLbs} lb` : '—'}
-                  </span>
-                  <span className="wpr-all-list-e1rm">
-                    <Award size={13} className="wpr-pr-icon" />
-                    {bestE1RM > 0 ? `${bestE1RM} lb e1RM` : '—'}
-                  </span>
+              <button key={name} className="wpr-all-list-row" onClick={() => handleSelect(name)}
+                aria-label={`${name}: heaviest ${heaviestWeightLbs || 'none'} lb, estimated 1RM ${bestE1RM || 'none'} lb`}>
+                <span className="wpr-row-icon" aria-hidden="true"><Dumbbell size={16} /></span>
+                <span className="wpr-row-main">
+                  <span className="wpr-all-list-name">{name}</span>
+                  <span className="wpr-row-sub">Est. 1RM {bestE1RM > 0 ? `${bestE1RM} lb` : '—'}</span>
                 </span>
+                <span className="wpr-row-weight">
+                  <strong>{heaviestWeightLbs > 0 ? heaviestWeightLbs : '—'}</strong><small> lb</small>
+                </span>
+                <ChevronRight size={16} className="wpr-row-chev" aria-hidden="true" />
               </button>
             ))
           )}
