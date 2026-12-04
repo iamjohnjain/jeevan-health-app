@@ -443,7 +443,7 @@ export async function buildCoachBriefing(): Promise<string> {
   }
 }
 
-async function execGetHealthContext() {
+export async function execGetHealthContext() {
   const today = localDateStr()
   const weekAgo = addLocalDays(today, -6)
   const [profile, snapshots, todayTotals, recentWorkouts, workoutStreak, nutritionStreak, lastWeekWorkouts, muscleLoad] = await Promise.all([

@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { toPng } from 'html-to-image'
 import { Download, Share2, Check } from 'lucide-react'
 import { isInsideNativeApp } from '../layout/BottomNav'
 import type { WeeklyReview } from '../db'
 import './WeeklyWrapCard.css'
+import AiInsight from './AiInsight'
+import { getWeeklyTake, isAiInsightsAvailable } from '../lib/aiInsights'
 
 function formatRange(start: string, end: string): string {
   const s = new Date(start + 'T12:00:00')
@@ -52,6 +54,15 @@ interface Props {
 }
 
 export default function WeeklyWrapCard({ review, onDone }: Props) {
+  const [take, setTake] = useState<string | null>(null)
+  const [takeLoading, setTakeLoading] = useState(isAiInsightsAvailable)
+  useEffect(() => {
+    if (!isAiInsightsAvailable) return
+    let alive = true
+    getWeeklyTake(review).then(t => { if (alive) { setTake(t); setTakeLoading(false) } })
+    return () => { alive = false }
+  }, [review])
+
   const [sharing, setSharing] = useState(false)
   const [saved, setSaved] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
@@ -179,6 +190,10 @@ export default function WeeklyWrapCard({ review, onDone }: Props) {
         </div>
 
         <h2 className="ww-headline">{review.summary}</h2>
+
+        {(takeLoading || take) && (
+          <AiInsight label="Coach's Take" loading={takeLoading} className="ww-ai-take">{take}</AiInsight>
+        )}
 
         <div className="ww-actions">
           <button className="ww-action-btn" onClick={() => handleDownload()} disabled={sharing}>

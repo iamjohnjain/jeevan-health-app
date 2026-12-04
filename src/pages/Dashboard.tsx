@@ -15,6 +15,7 @@ import type { DeviceId } from '../db/deviceStore'
 import { getImportedDates, hasImportedData } from '../db/healthStore'
 import { getAllLogDates, getLogCount } from '../db/logStore'
 import GoalRing from '../components/GoalRing'
+import DailyCoachCard from '../components/DailyCoachCard'
 import { CardMenu } from '../components/CardMenu'
 import QuickWeightModal from '../components/QuickWeightModal'
 import FirstDayEditModal from '../components/FirstDayEditModal'
@@ -475,6 +476,9 @@ export default function Dashboard() {
           {isVisible('goal-ring') && (
             <GoalRing snapshot={today} dataSource={dataSource} mockMode={mockMode} latestWeight={latestWeight ?? undefined} latestBodyFat={latestBodyFat ?? undefined} latestSleep={latestSleep ?? undefined} />
           )}
+
+          {/* ── AI coaching for today ── */}
+          {!isFirstDayEver && <DailyCoachCard />}
 
           {/* ── Empty state: no data yet, ever — not just not-yet-today ── */}
           {isFirstDayEver && isVisible('import-status') && (

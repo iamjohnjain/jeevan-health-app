@@ -1562,3 +1562,5 @@
   background: var(--gradient-brand-wide); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 [data-theme="light"] .tmpl-sheet .template-card { background: var(--bg-card); }
+
+.ws-ai-note { margin-top: 8px; }

@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import type { TouchEvent as ReactTouchEvent } from 'react'
 import { createPortal } from 'react-dom'
+import AiInsight from './AiInsight'
+import { getPhotoInsight, isAiInsightsAvailable, type PhotoInsight } from '../lib/aiInsights'
 import { motion } from 'motion/react'
-import { X, Pencil, Check, Trash2, Download, Crop, Columns2 } from 'lucide-react'
+import { X, Pencil, Check, Trash2, Download, Crop, Columns2, Sparkles } from 'lucide-react'
 import { useVerticalPeekSwipe } from '../hooks/useVerticalPeekSwipe'
 import PhotoCropEditor from './PhotoCropEditor'
 import './PhotoLightbox.css'
@@ -289,6 +291,7 @@ export default function PhotoLightbox({
   const [deleting, setDeleting] = useState(false)
 
   const sideBySide = !!secondary
+  const [aiState, setAiState] = useState<{ key: string; loading: boolean; result: PhotoInsight | null } | null>(null)
   const activeEntry = sideBySide && selectedPane === 'secondary' ? activeEntries.secondary : activeEntries.primary
 
   const handleActiveChange = useCallback((pane: Pane, entry: LightboxEntry | null) => {
@@ -381,6 +384,32 @@ export default function PhotoLightbox({
       document.body
     )
   }
+
+  const pairA = activeEntries.primary, pairB = activeEntries.secondary
+  const pairKey = sideBySide && pairA?.photoId && pairB?.photoId ? `${pairA.photoId}|${pairB.photoId}` : null
+  const aiForPair = aiState && aiState.key === pairKey ? aiState : null
+  const runAi = () => {
+    if (!pairKey || !pairA?.photoId || !pairB?.photoId) return
+    setAiState({ key: pairKey, loading: true, result: null })
+    const toArg = (e: LightboxEntry) => ({ id: e.photoId!, date: e.date ?? '', weightLbs: e.weightLbs ?? null, photoDataUrl: e.photoDataUrl })
+    getPhotoInsight(toArg(pairA), toArg(pairB)).then(result =>
+      setAiState(cur => cur && cur.key === pairKey ? { key: pairKey, loading: false, result } : cur))
+  }
+  const aiButton = pairKey && isAiInsightsAvailable && (!aiForPair || (!aiForPair.loading && !aiForPair.result)) ? (
+    <button className="lightbox-edit-btn lightbox-edit-btn--ai" onClick={runAi}>
+      <Sparkles size={12} /> AI Compare
+    </button>
+  ) : null
+  const aiPanel = aiForPair ? (
+    <AiInsight label="AI Compare" loading={aiForPair.loading} className="lightbox-ai">
+      {aiForPair.result ? (
+        <>
+          <ul className="ai-list">{aiForPair.result.observations.map((o, i) => <li key={i}>{o}</li>)}</ul>
+          {aiForPair.result.caveat && <div className="ai-caveat">{aiForPair.result.caveat}</div>}
+        </>
+      ) : "Couldn't compare these two right now — try again in a moment."}
+    </AiInsight>
+  ) : null
 
   return createPortal(
     <div className={`lightbox-overlay ${sideBySide ? 'lightbox-overlay--split' : ''}`} onClick={onClose}>
@@ -486,7 +515,9 @@ export default function PhotoLightbox({
         <div className="lightbox-caption" onClick={e => e.stopPropagation()}>
           {activeEntry?.caption && <div className="lightbox-caption-title">{activeEntry.caption}</div>}
           {activeEntry?.meta && <div className="lightbox-caption-meta">{activeEntry.meta}</div>}
+          {aiPanel}
           <div className="lightbox-caption-actions">
+            {aiButton}
             {onSave && activeEntry?.photoId && (
               <button className="lightbox-edit-btn" onClick={openEdit}>
                 <Pencil size={12} /> Edit

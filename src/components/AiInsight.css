@@ -1,0 +1,48 @@
+.ai-insight {
+  position: relative;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--bg-card), var(--bg-card)) padding-box,
+    linear-gradient(var(--bg), var(--bg)) padding-box,
+    var(--gradient-brand-wide) border-box;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-primary, #edeaf5);
+}
+.ai-insight-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.ai-insight-icon { color: #A66BF5; flex: none; }
+.ai-insight-label {
+  font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  background: var(--gradient-brand-wide, linear-gradient(90deg,#FB8A4C,#A66BF5,#5B7FFF));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.ai-insight-head > :last-child:not(.ai-insight-label):not(.ai-insight-icon) { margin-left: auto; }
+.ai-insight-shimmer { display: grid; gap: 7px; padding: 2px 0; }
+.ai-insight-shimmer span {
+  height: 10px; border-radius: 5px;
+  background: linear-gradient(90deg, rgba(255,255,255,.06) 0%, rgba(255,255,255,.14) 50%, rgba(255,255,255,.06) 100%);
+  background-size: 200% 100%;
+  animation: ai-shimmer 1.3s ease-in-out infinite;
+}
+.ai-insight-shimmer span:nth-child(2) { width: 85%; }
+.ai-insight-shimmer span:nth-child(3) { width: 60%; }
+@keyframes ai-shimmer { from { background-position: 100% 0 } to { background-position: -100% 0 } }
+@media (prefers-reduced-motion: reduce) { .ai-insight-shimmer span { animation: none; } }
+
+.ai-notes { display: grid; gap: 10px; }
+.ai-note-title { font-weight: 650; margin-bottom: 2px; display: flex; align-items: center; gap: 6px; }
+.ai-note-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.ai-note-dot--win { background: #34d399; }
+.ai-note-dot--action { background: #A66BF5; }
+.ai-note-dot--watch { background: #FB8A4C; }
+.ai-note-body { color: var(--text-secondary, #b8b4c4); }
+.ai-refresh {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 32px; min-height: 32px; margin: -8px -8px -8px auto;
+  border: 0; background: none; color: var(--text-secondary, #9a97a6); border-radius: 10px;
+}
+.ai-refresh:disabled { opacity: .4; }
+.ai-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.ai-caveat { margin-top: 6px; font-size: 12px; color: var(--text-secondary, #9a97a6); }

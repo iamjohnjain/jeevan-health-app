@@ -39,6 +39,8 @@ import { getTemplates, deleteTemplate, workoutToTemplate } from '../db/templateS
 import { suggestNextWorkout, groupMembers, type NextSuggestion } from '../lib/nextWorkout'
 import type { WorkoutTemplate } from '../db/templateStore'
 import { useWorkoutSuggestion } from '../hooks/useWorkoutSuggestion'
+import AiInsight from '../components/AiInsight'
+import { getWorkoutNote, isAiInsightsAvailable } from '../lib/aiInsights'
 import { getProfile } from '../db/profileStore'
 import type { ProfileData } from '../db/profileStore'
 import type { WorkoutSession, ExerciseSet, WorkoutExerciseEntry } from '../db'
@@ -77,8 +79,16 @@ const FALLBACK_EXERCISE_NAMES = EXERCISE_LIBRARY.map(e => e.name)
 
 function SuggestionCard({ onLog }: { onLog: () => void }) {
   const { suggestion, loading } = useWorkoutSuggestion()
+  const [aiNote, setAiNote] = useState<string | null>(null)
+  useEffect(() => {
+    if (!suggestion || suggestion.type === 'rest' || !isAiInsightsAvailable) return
+    let alive = true
+    getWorkoutNote(localDateStr(), suggestion).then(n => { if (alive) setAiNote(n) })
+    return () => { alive = false }
+  }, [suggestion])
   if (loading || !suggestion || suggestion.type === 'rest') return null
   return (
+    <>
     <div className="ws-suggestion">
       <Lightbulb size={15} className="ws-sugg-icon-luc" />
       <div className="ws-sugg-body">
@@ -91,6 +101,8 @@ function SuggestionCard({ onLog }: { onLog: () => void }) {
         Log it <ChevronRight size={13} />
       </button>
     </div>
+    {aiNote && <AiInsight label="Why Today" className="ws-ai-note">{aiNote}</AiInsight>}
+    </>
   )
 }
 
