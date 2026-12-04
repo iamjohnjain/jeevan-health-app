@@ -365,6 +365,10 @@
   font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 999px;
   background: color-mix(in srgb, var(--text-primary) 9%, transparent);
 }
+:root:not([data-theme="light"]) .jset-profile-edit {
+  border: 1px solid transparent;
+  background: linear-gradient(var(--bg-hollow), var(--bg-hollow)) padding-box, var(--gradient-ring) border-box;
+}
 
 /* Sections + cards */
 .jset-section { display: flex; flex-direction: column; gap: 10px; }
