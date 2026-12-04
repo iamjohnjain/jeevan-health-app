@@ -37,6 +37,10 @@ function colorFor(load: RegionLoad | undefined, neutral: THREE.Color): THREE.Col
 }
 
 const MODEL_URL = '/models/muscles.glb'
+/** Same mesh reshaped to a female build (narrower shoulders and waist,
+    wider hips, bust, hair) by scripts/make-female-model.mjs — identical
+    node names, so everything below works on either. */
+const FEMALE_MODEL_URL = '/models/muscles-female.glb'
 
 /** Maps the model's 48 top-level anatomical nodes (see public/models/CREDITS.md
     for provenance) to the app's 10 tracked VisualRegions. A node mapped to
@@ -73,6 +77,8 @@ const NODE_REGION: Record<string, VisualRegion | null> = {
   // Non-muscle context shapes (head/skull, bones, tendons, see-through
   // hand/foot skin) — always neutral, never selectable.
   body_context: null, context_bone: null, context_tendon: null, context_skin: null,
+  // Female model only — hair cap and bun.
+  hair: null,
 }
 
 /** Which way the body needs to face (radians, 0 = facing the camera) for a
@@ -129,10 +135,11 @@ interface FigureProps {
   rotationY: number
   onPick: (region: VisualRegion) => void
   neutral: THREE.Color
+  url: string
 }
 
-function Figure({ regions, selectedRegion, rotationY, onPick, neutral }: FigureProps) {
-  const gltf = useLoader(GLTFLoader, MODEL_URL)
+function Figure({ regions, selectedRegion, rotationY, onPick, neutral, url }: FigureProps) {
+  const gltf = useLoader(GLTFLoader, url)
 
   // Clone the object graph per-mount (geometries/buffers stay shared with
   // useLoader's cache — only materials are cloned, since those are what this
@@ -274,7 +281,8 @@ function shortestDelta(from: number, to: number): number {
 const HOLD_SPIN_SPEED = 0.028 // rad/frame while a hold-to-spin arrow is pressed
 const TARGET_EASE = 0.12 // fraction of remaining distance closed per frame when turning to face a region
 
-export default function BodyHeatmap3D({ regions, selectedRegion, onSelectRegion }: BodyHeatmap3DProps) {
+export default function BodyHeatmap3D({ regions, sex, selectedRegion, onSelectRegion }: BodyHeatmap3DProps) {
+  const modelUrl = sex === 'female' ? FEMALE_MODEL_URL : MODEL_URL
   const { theme } = useTheme()
   const isLight = theme === 'light'
   const [rotationY, setRotationY] = useState(0) // start facing the camera head-on
@@ -460,7 +468,7 @@ export default function BodyHeatmap3D({ regions, selectedRegion, onSelectRegion 
           <directionalLight position={[2, 3, 4]} intensity={isLight ? 1.6 : 2.0} />
           <directionalLight position={[-2.5, 0.5, -2]} intensity={0.9} />
           <directionalLight position={[0, -2, 2]} intensity={0.3} />
-          <Figure regions={regions} selectedRegion={selectedRegion} rotationY={rotationY} onPick={handlePick} neutral={isLight ? NEUTRAL_LIGHT : NEUTRAL} />
+          <Figure regions={regions} selectedRegion={selectedRegion} rotationY={rotationY} onPick={handlePick} neutral={isLight ? NEUTRAL_LIGHT : NEUTRAL} url={modelUrl} />
         </Canvas>
       </div>
 

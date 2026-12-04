@@ -8,7 +8,7 @@ import {
   Lightbulb, Flame,
   ChevronLeft, ChevronRight, Copy, Clipboard,
   LayoutTemplate, Check, X, AlertTriangle, Play, Sparkles,
-  GripVertical, Coffee, CalendarDays,
+  GripVertical, Coffee, CalendarDays, CalendarClock,
   Pencil, Timer, Pause, Square, Award,
 } from 'lucide-react'
 import { useRestTimer, formatRestTime } from '../hooks/useRestTimer'
@@ -26,7 +26,7 @@ import {
   getWorkoutsForWeekDates,
   getLastExercisePerformance, getLastSessionSets,
   WORKOUT_TYPES, CARDIO_SUBTYPES, EXERCISE_LIBRARY,
-  getRecentWorkouts,
+  getRecentWorkouts, isPlannedDate,
 } from '../db/workoutStore'
 import type { ExerciseLastPerf } from '../db/workoutStore'
 import { coachNextSet } from '../lib/setCoach'
@@ -57,6 +57,8 @@ import './WorkoutsPage.css'
 import '../components/PhotoLock.css'
 
 function todayStr() { return localDateStr() }
+/** How far ahead the day nav and calendar go, for planning workouts. */
+const PLAN_AHEAD_DAYS = 365
 
 // Rest-timer duration choices — short compound-lift rests up through a
 // longer break, rather than always silently starting a fixed 90s.
@@ -159,16 +161,18 @@ function WeekCalendar({
           const dot = getDotColor(workouts)
           const isToday = date === today
           const isSelected = date === selectedDate
+          const planned = date > today && dot != null
           const d = new Date(date + 'T12:00:00')
 
           return (
             <div key={date} className="week-cal-day-wrap">
               <button
                 className={`week-cal-day ${isToday ? 'week-cal-day--today' : ''} ${isSelected ? 'week-cal-day--selected' : ''} ${dot ? `week-cal-day--has-${dot}` : ''}`}
+                aria-label={planned ? `${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}, planned` : undefined}
                 onClick={() => onSelectDate(date)}>
                 <span className="week-cal-dow">{DOW_SHORT[i]}</span>
                 <span className="week-cal-date">{d.getUTCDate()}</span>
-                <span className={`week-cal-dot ${dot ? `week-cal-dot--${dot}` : ''}`} />
+                <span className={`week-cal-dot ${dot ? `week-cal-dot--${dot}` : ''} ${planned ? 'week-cal-dot--planned' : ''}`} />
               </button>
               {isSelected && (
                 <div className="week-cal-day-actions">
@@ -207,16 +211,18 @@ const REPS_VALUES   = Array.from({ length: 31 }, (_, i) => i)                 //
 const WEIGHT_VALUES = Array.from({ length: 201 }, (_, i) => i * 2.5)          // 0-500 in 2.5lb steps
 
 function SetRow({
-  idx, set, onChange, onRemove, prMap, exerciseName, defaultEquipment, restBefore,
+  idx, set, onChange, onRemove, prMap, exerciseName, defaultEquipment, restBefore, planned,
 }: {
   idx: number; set: ExSet; onChange: (u: ExSet) => void; onRemove: () => void
   prMap: Map<string, number>; exerciseName: string; defaultEquipment?: string; restBefore?: number
+  /** A set planned for a future day — not lifted yet, so never a PR. */
+  planned?: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
   const e1rm = !set.isWarmup && set.reps > 0 && set.weightLbs > 0
     ? Math.round(set.weightLbs * (1 + set.reps / 30)) : null
   const currentPR = prMap.get(exerciseName) ?? 0
-  const isPR = e1rm != null && e1rm > currentPR
+  const isPR = !planned && e1rm != null && e1rm > currentPR
   const activeEq = setEquipment(exerciseName, defaultEquipment, set.equipment)
 
   return (
@@ -319,13 +325,23 @@ function ExerciseBlock({
   // A past day is a finished session: the hint looks ahead to the next
   // workout instead of suggesting another set on a day that's over.
   const isPast = workoutDate < localDateStr()
+  // A future day is a plan: the hint is the target for that session, built
+  // from the last session before it, and doesn't react to the planned sets.
+  const isPlan = isPlannedDate(workoutDate)
   const suggestion = useMemo(() => {
+    const lower = (m: string) => {
+      const msg = m.replace(/^Last time:[^.]*\.\s*/, '').replace(/\.$/, '')
+      return `${msg.charAt(0).toLowerCase()}${msg.slice(1)}`
+    }
+    if (isPlan) {
+      const target = coachNextSet(lastSets, [], ex.equipment)
+      return target ? { ...target, message: `Plan: ${lower(target.message)}.` } : null
+    }
     if (!isPast) return coachNextSet(lastSets, ex.sets as ExSet[], ex.equipment)
     const next = coachNextSet(ex.sets as ExSet[], [], ex.equipment)
     if (!next) return null
-    const msg = next.message.replace(/^Last time:[^.]*\.\s*/, '').replace(/\.$/, '')
-    return { ...next, message: `Next workout: ${msg.charAt(0).toLowerCase()}${msg.slice(1)}.` }
-  }, [isPast, lastSets, ex.sets, ex.equipment])
+    return { ...next, message: `Next workout: ${lower(next.message)}.` }
+  }, [isPast, isPlan, lastSets, ex.sets, ex.equipment])
 
   function addSet() {
     const last = ex.sets[ex.sets.length - 1]
@@ -338,9 +354,12 @@ function ExerciseBlock({
   }
 
   function daysAgo(date: string) {
-    const diff = Math.round((Date.now() - new Date(date + 'T12:00:00').getTime()) / 86400000)
+    const diff = Math.round((new Date(localDateStr() + 'T12:00:00').getTime() - new Date(date + 'T12:00:00').getTime()) / 86400000)
     if (diff === 0) return 'today'
     if (diff === 1) return 'yesterday'
+    // The previous session can itself be a plan when planning further ahead.
+    if (diff === -1) return 'tomorrow'
+    if (diff < 0) return `in ${-diff}d`
     return `${diff}d ago`
   }
 
@@ -374,7 +393,7 @@ function ExerciseBlock({
             <div className="ecl-text">
               {shown && (
                 <span className="ecl-last">
-                  <span className="ecl-label">Last</span>
+                  <span className="ecl-label">{isPlannedDate(shown.date) ? 'Planned' : 'Last'}</span>
                   <strong>{shown.weight} × {shown.reps}</strong>
                   {shown.isAllTimePB && <span className="ecl-pr" title="Personal record"><Award size={10} aria-hidden="true" />PR</span>}
                   {prevTop && lastSetCount > 0 && <span> · {lastSetCount} set{lastSetCount === 1 ? '' : 's'}</span>}
@@ -394,7 +413,7 @@ function ExerciseBlock({
 
       {ex.sets.map((s, i) => (
         <SetRow key={i} idx={i} set={s as ExSet} prMap={prMap} exerciseName={ex.name}
-          defaultEquipment={ex.equipment}
+          defaultEquipment={ex.equipment} planned={isPlan}
           restBefore={restBefore(ex.sets as ExSet[], i)}
           onChange={upd => {
             const n = [...ex.sets]
@@ -503,12 +522,14 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
   // that same information as a title line right under it ("Rest Day") was
   // just restating the tag in different words.
   const isRestDay = w.type === 'cardio' && w.title === 'Rest Day'
+  // Saved on a future day: a plan, so no timer, no PR flags, and a label.
+  const planned = isPlannedDate(w.date)
   const typeLabel = isRestDay
     ? 'Rest'
     : w.type === 'cardio' && subtype
     ? CARDIO_SUBTYPES.find(s => s.id === subtype)?.label ?? subtype
     : (WORKOUT_TYPES.find(t => t.id === w.type)?.label ?? w.type)
-  const hasPR = exercises.some(ex => ex.sets.some(s => {
+  const hasPR = !planned && exercises.some(ex => ex.sets.some(s => {
     if ((s as ExSet).isWarmup || !s.reps || !s.weightLbs) return false
     return estimateOneRM(s.weightLbs, s.reps) > (prMap.get(ex.name) ?? 0)
   }))
@@ -518,7 +539,7 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
   // offered once something's actually been entered here (not on a totally
   // empty card), same persisted timer `ActiveWorkout` uses, so starting it
   // from either place behaves the same and survives a reload.
-  const hasLoggedSets = exercises.some(ex => ex.sets.length > 0)
+  const hasLoggedSets = !planned && exercises.some(ex => ex.sets.length > 0)
   const { restSecs, start: startRest, elapsedSecs, swPaused, startStopwatch, pauseStopwatch, resumeStopwatch, endStopwatch, stopwatchNow, stopAll: stopRest } = useRestTimer(() => {})
   const [swMenu, setSwMenu] = useState(false)
   const [durationMin, setDurationMin] = useState(w.durationMin)
@@ -594,10 +615,13 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
         <div className={`wk-flat-session ${hasPR ? 'wk-flat-session--pr' : ''}`}>
           <div className="wk-flat-header">
             <div className="wk-flat-header-left">
-              <span className={`workout-type-pill workout-type-pill--${w.type}`}>{typeLabel}</span>
+              <div className="wk-pill-row">
+                <span className={`workout-type-pill workout-type-pill--${w.type}`}>{typeLabel}</span>
+                {planned && <span className="workout-type-pill workout-type-pill--planned"><CalendarClock size={11} aria-hidden="true" />Planned</span>}
+              </div>
               <div className="workout-card-title">{w.title}</div>
               <div className="workout-card-meta">
-                {durationMin}min{w.rpe ? ` · RPE ${w.rpe}` : ''}
+                {planned && !durationMin ? `${exercises.filter(e => !e.isBreak).length} exercise${exercises.filter(e => !e.isBreak).length === 1 ? '' : 's'}` : `${durationMin}min`}{w.rpe ? ` · RPE ${w.rpe}` : ''}
                 {cals ? (
                   <span className={`wc-cal wc-cal--${w.caloriesConfidence ?? 'medium'}`}>
                     <Flame size={11} />{cals} cal{w.caloriesConfidence === 'low' ? ' est.' : ''}
@@ -741,7 +765,10 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy }: {
       <div className={`workout-card ${hasPR ? 'workout-card--pr' : ''}`}>
         <div className="workout-card-top" onClick={() => setOpen(o => !o)}>
           <div className="workout-card-left">
-            <span className={`workout-type-pill workout-type-pill--${isRestDay ? 'rest' : w.type}`}>{typeLabel}</span>
+            <div className="wk-pill-row">
+              <span className={`workout-type-pill workout-type-pill--${isRestDay ? 'rest' : w.type}`}>{typeLabel}</span>
+              {planned && <span className="workout-type-pill workout-type-pill--planned"><CalendarClock size={11} aria-hidden="true" />Planned</span>}
+            </div>
             {!isRestDay && <div className="workout-card-title">{w.title}</div>}
             {!isRestDay && (
               <div className="workout-card-meta">
@@ -1083,7 +1110,8 @@ export default function WorkoutsPage() {
   // Supports deep-linking from Workout History's "Edit this workout" —
   // ?date=YYYY-MM-DD jumps straight to that day instead of always today.
   const dateParam = searchParams.get('date')
-  const [selectedDate, setSelectedDate] = useState(dateParam && dateParam <= todayStr() ? dateParam : todayStr())
+  const [selectedDate, setSelectedDate] = useState(
+    dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) && dateParam <= addLocalDays(todayStr(), PLAN_AHEAD_DAYS) ? dateParam : todayStr())
   const [dayWorkouts,  setDayWorkouts]  = useState<WorkoutSession[]>([])
   const [prMap,        setPrMap]        = useState<Map<string, number>>(new Map())
   const [exerciseNames, setExerciseNames] = useState<string[]>(FALLBACK_EXERCISE_NAMES)
@@ -1098,6 +1126,7 @@ export default function WorkoutsPage() {
   const [showTemplatePicker, setShowTemplatePicker] = useState(false)
   const [showCreateTemplate, setShowCreateTemplate] = useState(false)
   const [showCreateTemplateChooser, setShowCreateTemplateChooser] = useState(false)
+  const [showDayExercisePicker, setShowDayExercisePicker] = useState(false)
   const [streak, setStreak] = useState(0)
   const seeded = useRef(false)
 
@@ -1184,6 +1213,15 @@ export default function WorkoutsPage() {
     loadDay(selectedDate)
   }
 
+  // An empty day (past, or planned ahead) without a template: start the
+  // day's session straight from the exercise picker.
+  async function startDayWith(exercises: WorkoutExerciseEntry[]) {
+    setShowDayExercisePicker(false)
+    await saveWorkout({ date: selectedDate, type: 'lifting', title: 'Workout', durationMin: 0, exercises, cardioEntries: [] })
+    refreshCalendar()
+    loadDay(selectedDate)
+  }
+
   const selectedDateObj = new Date(selectedDate + 'T12:00:00')
   const shortDateLabel = selectedDateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   // The big header title used to repeat itself when viewing a non-today
@@ -1195,7 +1233,9 @@ export default function WorkoutsPage() {
   const weekdayLabel = selectedDateObj.toLocaleDateString('en-US', { weekday: 'long' })
   const monthDayLabel = selectedDateObj.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
   const isToday = selectedDate === todayStr()
-  const canGoForward = selectedDate < todayStr()
+  const isFutureDay = isPlannedDate(selectedDate)
+  const planHorizon = addLocalDays(todayStr(), PLAN_AHEAD_DAYS)
+  const canGoForward = selectedDate < planHorizon
   const markedWorkoutDates = new Set(workoutDateTypes.keys())
   const dotColorFor: Record<'lift' | 'cardio' | 'both', string> = {
     lift: 'var(--green)',
@@ -1266,12 +1306,18 @@ export default function WorkoutsPage() {
             <DatePickerCalendar
               value={selectedDate}
               markedDates={markedWorkoutDates}
-              maxDate={todayStr()}
+              maxDate={planHorizon}
               onChange={setSelectedDate}
               onClose={() => setShowDatePicker(false)}
               dotBackground={date => {
                 const t = workoutDateTypes.get(date)
-                return t ? dotColorFor[t] : undefined
+                if (!t) return undefined
+                // Planned days get a ring instead of a filled dot.
+                if (isPlannedDate(date)) {
+                  const c = t === 'cardio' ? 'var(--purple)' : 'var(--green)'
+                  return `radial-gradient(circle closest-side, transparent 50%, ${c} 56%)`
+                }
+                return dotColorFor[t]
               }}
             />
           )}
@@ -1335,14 +1381,27 @@ export default function WorkoutsPage() {
                   isToday ? (
                     <UpNextCard refreshKey={calendarKey} onUse={applyTemplate} onChoose={() => setShowTemplatePicker(true)} />
                   ) : (
-                    <div className="workouts-empty-today">
-                      <span>No workouts on this day.</span>
-                      <button onClick={() => setShowTemplatePicker(true)}>Log Workout →</button>
+                    <div className="workouts-empty-today workouts-empty-today--wrap">
+                      <span>{isFutureDay ? 'Nothing planned yet.' : 'No workouts on this day.'}</span>
+                      <div className="wet-actions">
+                        <button onClick={() => setShowDayExercisePicker(true)}>Add Exercises</button>
+                        <button onClick={() => setShowTemplatePicker(true)}>Use Template →</button>
+                      </div>
                     </div>
                   )
                 )}
               </div>
             </>
+          )}
+
+          {showDayExercisePicker && (
+            <ExercisePicker
+              onPick={name => void startDayWith([{ name, sets: [{ reps: 0, weightLbs: 0 }], equipment: 'barbell' } as WorkoutExerciseEntry])}
+              onAiExercises={parsed => void startDayWith(parsed.map(p => ({
+                name: p.name, sets: p.sets.map(st => ({ weightLbs: st.weightLbs, reps: st.reps })), equipment: 'barbell',
+              }) as WorkoutExerciseEntry))}
+              onClose={() => setShowDayExercisePicker(false)}
+            />
           )}
 
           {showTemplatePicker && (

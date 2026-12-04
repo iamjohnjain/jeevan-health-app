@@ -28,7 +28,7 @@ export async function getHabits(): Promise<Habits> {
   return learnHabits({
     mealEntries: meals.filter(m => m.date >= since).map(m => ({ mealType: m.mealType, createdAt: m.createdAt })),
     weighInTimes: logs.filter(l => l.date >= since && l.weightKg && l.updatedAt).map(l => l.updatedAt as string),
-    workouts: workouts.filter(w => w.date >= since).map(w => ({ date: w.date, createdAt: (w as { createdAt?: string }).createdAt })),
+    workouts: workouts.filter(w => w.date >= since && w.date <= localDateStr()).map(w => ({ date: w.date, createdAt: (w as { createdAt?: string }).createdAt })),
   })
 }
 

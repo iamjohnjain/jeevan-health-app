@@ -18,12 +18,30 @@ export function totalVolume(sets: ExerciseSet[]): number {
   return sets.reduce((n, s) => n + s.weightLbs * s.reps, 0)
 }
 
+// ─── Planned (future-dated) sessions ──────────────────────────────────────────
+//
+// A workout saved on a future date is a plan, not training done. Everything
+// that measures training (PRs, streaks, recent sessions, date-range stats,
+// the AI coach's context) reads through the helpers below, which leave
+// plans out until their day arrives. Only the Workouts page's own day view,
+// week strip and calendar show them (marked "Planned").
+
+export function isPlannedDate(date: string, today = localDateStr()): boolean {
+  return date > today
+}
+
+/** Every saved workout whose day has arrived (plans for later excluded). */
+async function getDoneWorkouts(): Promise<WorkoutSession[]> {
+  const db = await getDB()
+  const today = localDateStr()
+  return (await db.getAll('workouts')).filter(w => w.date <= today)
+}
+
 // ─── PR detection ─────────────────────────────────────────────────────────────
 
 /** Returns a Map<exerciseName, bestE1RM> across all saved workouts. */
 export async function getAllTimePRs(): Promise<Map<string, number>> {
-  const db = await getDB()
-  const all = await db.getAll('workouts')
+  const all = await getDoneWorkouts()
   const prs = new Map<string, number>()
   for (const w of all) {
     for (const ex of w.exercises) {
@@ -52,8 +70,7 @@ export interface ExercisePRDetails {
     reps — "what I actually did" alongside "what the formula estimates,"
     for the Progress page's detailed PR view. */
 export async function getAllTimePRDetails(): Promise<Map<string, ExercisePRDetails>> {
-  const db = await getDB()
-  const all = await db.getAll('workouts')
+  const all = await getDoneWorkouts()
   const details = new Map<string, ExercisePRDetails>()
   for (const w of all) {
     for (const ex of w.exercises) {
@@ -135,26 +152,22 @@ export async function getWorkoutsForDate(date: string): Promise<WorkoutSession[]
 }
 
 export async function getRecentWorkouts(limit = 20): Promise<WorkoutSession[]> {
-  const db = await getDB()
-  const all = await db.getAll('workouts')
+  const all = await getDoneWorkouts()
   return all.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, limit)
 }
 
 export async function getWorkoutsByDateRange(start: string, end: string): Promise<WorkoutSession[]> {
-  const db = await getDB()
-  const all = await db.getAll('workouts')
+  const all = await getDoneWorkouts()
   return all.filter(w => w.date >= start && w.date <= end).sort((a, b) => b.date.localeCompare(a.date))
 }
 
 export async function getWorkoutsCount(): Promise<number> {
-  const db = await getDB()
-  return db.count('workouts')
+  return (await getDoneWorkouts()).length
 }
 
 /** Get days with workouts in the last N days (for calendar display). */
 export async function getWorkoutDates(days = 30): Promise<string[]> {
-  const db = await getDB()
-  const all = await db.getAll('workouts')
+  const all = await getDoneWorkouts()
   const cutoffStr = addLocalDays(localDateStr(), -days)
   return [...new Set(all.filter(w => w.date >= cutoffStr).map(w => w.date))]
 }

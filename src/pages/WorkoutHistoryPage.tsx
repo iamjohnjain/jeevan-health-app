@@ -194,7 +194,10 @@ export default function WorkoutHistoryPage() {
   useEffect(() => {
     async function load() {
       const db = await getDB()
-      const all = await db.getAll('workouts') as WorkoutSession[]
+      // History is what's been done — planned (future-dated) sessions live
+      // on the Workouts page's week strip and calendar instead.
+      const today = localDateStr()
+      const all = (await db.getAll('workouts') as WorkoutSession[]).filter(w => w.date <= today)
       all.sort((a, b) => b.date.localeCompare(a.date))
 
       const byDate = new Map<string, WorkoutSession[]>()

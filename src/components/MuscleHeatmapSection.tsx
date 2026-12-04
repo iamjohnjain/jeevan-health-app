@@ -30,9 +30,12 @@ export default function MuscleHeatmapSection() {
   const [rangeStart, setRangeStart] = useState(addLocalDays(today, -30))
   const [rangeEnd, setRangeEnd] = useState(today)
   const [profile, setProfile] = useState<ProfileData | null>(null)
+  // The body model depends on the profile's sex — wait for it so a female
+  // profile never flashes the male figure first.
+  const [profileLoaded, setProfileLoaded] = useState(false)
   const [selectedRegion, setSelectedRegion] = useState<VisualRegion | null>(null)
 
-  useEffect(() => { getProfile().then(setProfile) }, [])
+  useEffect(() => { getProfile().then(p => { setProfile(p); setProfileLoaded(true) }, () => setProfileLoaded(true)) }, [])
 
   const range = useMemo(() => {
     if (mode === 'day') return { start: singleDate, end: singleDate }
@@ -111,12 +114,12 @@ export default function MuscleHeatmapSection() {
       )}
 
       <Suspense fallback={<div className="bh3d-loading">Loading 3D view…</div>}>
-        <BodyHeatmap3D
+        {!profileLoaded ? <div className="bh3d-loading">Loading 3D view…</div> : <BodyHeatmap3D
           regions={regions}
           sex={profile?.sex}
           selectedRegion={selectedRegion}
           onSelectRegion={r => setSelectedRegion(prev => prev === r ? null : r)}
-        />
+        />}
       </Suspense>
 
       {/* One simple, non-overlapping set of numbers shared by every region —
