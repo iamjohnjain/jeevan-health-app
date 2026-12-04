@@ -242,3 +242,21 @@
   font-weight: 700;
   color: #FFD700;
 }
+
+/* e1RM chart */
+.wpr-chart { margin: 14px 0 12px; }
+.wpr-chart-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.wpr-chart-grid { stroke: var(--border-subtle); stroke-width: 1; }
+.wpr-chart-pr { stroke: #FFD60A; stroke-width: 1; stroke-dasharray: 3 4; opacity: .55; }
+.wpr-chart-tick { fill: var(--text-tertiary); font-size: 10px; font-variant-numeric: tabular-nums; }
+.wpr-chart-legend { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.wpr-legend-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px;
+  border-radius: 999px; border: 1px solid var(--border); background: var(--bg-elevated);
+  color: var(--text-secondary); font-size: 12px; font-weight: 600;
+}
+.wpr-legend-chip.is-on { color: var(--text-primary); border-color: var(--text-tertiary); }
+.wpr-legend-chip.is-dim { opacity: .45; }
+.wpr-legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+.wpr-legend-note { flex-basis: 100%; font-size: 11px; color: var(--text-tertiary); }
+.wpr-chart-svg { max-width: 520px; margin: 0 auto; }

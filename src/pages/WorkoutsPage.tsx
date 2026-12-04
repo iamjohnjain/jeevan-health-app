@@ -51,6 +51,7 @@ import { getISOWeek, getWeekDates } from '../lib/weekUtils'
 import DatePickerCalendar from '../components/DatePickerCalendar'
 import WorkoutsSubNav from '../components/WorkoutsSubNav'
 import WheelPicker from '../components/WheelPicker'
+import { inferEquipment } from '../lib/equipment'
 import './WorkoutsPage.css'
 import '../components/PhotoLock.css'
 
@@ -207,7 +208,7 @@ function SetRow({
     ? Math.round(set.weightLbs * (1 + set.reps / 30)) : null
   const currentPR = prMap.get(exerciseName) ?? 0
   const isPR = e1rm != null && e1rm > currentPR
-  const activeEq = set.equipment ?? defaultEquipment
+  const activeEq = set.equipment ?? defaultEquipment ?? inferEquipment(exerciseName)
 
   return (
     <div className={`set-row-wrap ${set.isWarmup ? 'set-row-wrap--warmup' : ''}`}>
@@ -250,9 +251,10 @@ function SetRow({
               <WheelPicker values={WEIGHT_VALUES} value={set.weightLbs || 0} onChange={v => onChange({ ...set, weightLbs: +v })} itemHeight={32} />
             </div>
           </div>
-          <div className="set-eq-picker">
+          <div className="set-eq-picker" role="radiogroup" aria-label="Equipment">
             {EQUIPMENT_OPTS.map(opt => (
               <button key={opt.id} title={opt.id}
+                role="radio" aria-checked={activeEq === opt.id}
                 className={`set-eq-btn ${activeEq === opt.id ? 'set-eq-btn--on' : ''}`}
                 onClick={() => onChange({ ...set, equipment: opt.id })}>{opt.short}</button>
             ))}

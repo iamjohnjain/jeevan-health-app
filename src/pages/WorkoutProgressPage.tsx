@@ -4,16 +4,87 @@ import { getExerciseHistory, getExerciseLibrary } from '../db/trainingStore'
 import type { ExerciseHistory } from '../db/trainingStore'
 import { getAllTimePRDetails } from '../db/workoutStore'
 import type { ExercisePRDetails } from '../db/workoutStore'
-import { formatFullDate } from '../data/config'
 import SubNav from '../components/WorkoutsSubNav'
 import CheckInsSection from './ProgressCheckIns'
 import { PhotoLockButton, PhotoLockGate } from '../components/PhotoLock'
+import { EQUIPMENT_LABEL, type EquipmentId } from '../lib/equipment'
 import './WorkoutProgressPage.css'
 
-function MiniBar({ pct, color = 'var(--accent)' }: { pct: number; color?: string }) {
+const EQ_COLOR: Record<string, string> = {
+  barbell: '#FB8A4C', dumbbell: '#A66BF5', machine: '#5B7FFF', cable: '#2ECC9A', smith: '#F47C86', bodyweight: '#FFC857', other: '#9A97A6',
+}
+const EQ_ORDER = ['barbell', 'dumbbell', 'machine', 'cable', 'smith', 'bodyweight', 'other']
+const SHORT_DATE = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
+const fmtShort = (d: string) => SHORT_DATE.format(new Date(d + 'T12:00:00'))
+
+/** e1RM over time: every working set is a faint dot, each session's best
+    per equipment is a solid dot joined by that equipment's line. */
+function E1rmChart({ history }: { history: ExerciseHistory }) {
+  const [active, setActive] = useState<string | null>(null)
+  const sessions = [...history.sessions].reverse() // oldest first
+  type Pt = { date: string; e1rm: number; eq: string; reps: number; w: number }
+  const sets: Pt[] = []
+  for (const s of sessions) for (const st of s.sets) {
+    if ((st as { isWarmup?: boolean }).isWarmup || !st.reps || !st.weightLbs) continue
+    sets.push({ date: s.date, eq: st.equipment || 'other', reps: st.reps, w: st.weightLbs,
+      e1rm: Math.round(st.e1rm ?? st.weightLbs * (1 + st.reps / 30)) })
+  }
+  if (!sets.length) return null
+  const dates = [...new Set(sessions.map(s => s.date))]
+  const eqs = EQ_ORDER.filter(e => sets.some(p => p.eq === e))
+  const lines = eqs.map(eq => ({
+    eq,
+    pts: dates.map(d => sets.filter(p => p.date === d && p.eq === eq).sort((x, y) => y.e1rm - x.e1rm)[0]).filter(Boolean) as Pt[],
+  }))
+  const shown = (eq: string) => !active || active === eq
+  const vals = sets.filter(p => shown(p.eq)).map(p => p.e1rm)
+  let lo = Math.min(...vals), hi = Math.max(...vals)
+  const padV = Math.max(5, (hi - lo) * 0.12); lo = Math.max(0, Math.floor((lo - padV) / 5) * 5); hi = Math.ceil((hi + padV) / 5) * 5
+  const W = 320, H = 180, L = 34, R = 10, T = 10, B = 24
+  const x = (d: string) => dates.length === 1 ? (L + W - R) / 2 : L + dates.indexOf(d) / (dates.length - 1) * (W - L - R)
+  const y = (v: number) => T + (1 - (v - lo) / (hi - lo || 1)) * (H - T - B)
+  const ticks = [lo, Math.round((lo + hi) / 2), hi]
+  const pr = Math.max(...vals)
   return (
-    <div className="wpr-bar-track">
-      <div className="wpr-bar-fill" style={{ width: `${Math.min(100, Math.max(0, pct))}%`, background: color }} />
+    <div className="wpr-chart">
+      <svg viewBox={`0 0 ${W} ${H}`} className="wpr-chart-svg" role="img" aria-label={`${history.name} estimated 1-rep max over time`}>
+        {ticks.map(t => (
+          <g key={t}>
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="wpr-chart-grid" />
+            <text x={L - 6} y={y(t) + 3} className="wpr-chart-tick" textAnchor="end">{t}</text>
+          </g>
+        ))}
+        <line x1={L} x2={W - R} y1={y(pr)} y2={y(pr)} className="wpr-chart-pr" />
+        {sets.filter(p => shown(p.eq)).map((p, i) => (
+          <circle key={i} cx={x(p.date)} cy={y(p.e1rm)} r={2.4} fill={EQ_COLOR[p.eq]} opacity={0.3} />
+        ))}
+        {lines.filter(l => shown(l.eq)).map(l => (
+          <g key={l.eq}>
+            {l.pts.length > 1 && (
+              <polyline fill="none" stroke={EQ_COLOR[l.eq]} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round"
+                points={l.pts.map(p => `${x(p.date)},${y(p.e1rm)}`).join(' ')} />
+            )}
+            {l.pts.map(p => (
+              <circle key={p.date} cx={x(p.date)} cy={y(p.e1rm)} r={p.e1rm === pr ? 5 : 4}
+                fill={EQ_COLOR[l.eq]} stroke="var(--bg-card)" strokeWidth={1.5}>
+                <title>{`${fmtShort(p.date)} · ${p.w} × ${p.reps} → ${p.e1rm} lb e1RM`}</title>
+              </circle>
+            ))}
+          </g>
+        ))}
+        <text x={L} y={H - 6} className="wpr-chart-tick">{fmtShort(dates[0])}</text>
+        {dates.length > 1 && <text x={W - R} y={H - 6} className="wpr-chart-tick" textAnchor="end">{fmtShort(dates[dates.length - 1])}</text>}
+      </svg>
+      <div className="wpr-chart-legend">
+        {eqs.map(eq => (
+          <button key={eq} className={`wpr-legend-chip ${active === eq ? 'is-on' : ''} ${active && active !== eq ? 'is-dim' : ''}`}
+            onClick={() => setActive(a => a === eq ? null : eq)}>
+            <span className="wpr-legend-dot" style={{ background: EQ_COLOR[eq] }} />
+            {eq === 'other' ? 'Other' : EQUIPMENT_LABEL[eq as EquipmentId]}
+          </button>
+        ))}
+        <span className="wpr-legend-note">Line = session best · faint = every set · dashed = PR</span>
+      </div>
     </div>
   )
 }
@@ -47,23 +118,7 @@ function HistoryCard({ history }: { history: ExerciseHistory }) {
         </div>
       )}
 
-      {sessions.length > 0 && (
-        <div className="wpr-history">
-          {sessions.slice(0, 6).map((s, i) => {
-            const pct = history.allTimePR > 0 ? (s.bestE1RM / history.allTimePR * 100) : 0
-            return (
-              <div key={i} className="wpr-session-row">
-                <span className="wpr-session-date">{formatFullDate(s.date)}</span>
-                <MiniBar pct={pct} color={i === 0 ? 'var(--green)' : 'var(--accent)'} />
-                <span className="wpr-session-e1rm">
-                  {s.bestE1RM > 0 ? `${s.bestE1RM}lb` : '—'}
-                </span>
-                <span className="wpr-session-vol">{(s.volume / 1000).toFixed(1)}k vol</span>
-              </div>
-            )
-          })}
-        </div>
-      )}
+      <E1rmChart history={history} />
 
       <div className="wpr-suggestion">
         <TrendingUp size={13} className="wpr-sugg-icon" />

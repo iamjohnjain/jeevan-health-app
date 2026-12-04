@@ -1,3 +1,4 @@
+import { inferEquipment } from '../lib/equipment'
 import { getDB } from './index'
 import type {
   TrainingProfile, WorkoutPlan, WorkoutPlanDay, PlanExercise,
@@ -648,7 +649,8 @@ export async function getExerciseHistory(exerciseName: string): Promise<Exercise
     const bestE1RM = Math.max(0, ...ex.sets.map(s => s.e1rm ?? 0))
     const volume = ex.sets.reduce((n, s) => n + s.weightLbs * s.reps, 0)
     if (bestE1RM > allTimePR) allTimePR = bestE1RM
-    sessions.push({ date: w.date, sets: ex.sets, bestE1RM, volume })
+    const exEq = (ex as { equipment?: string }).equipment ?? inferEquipment(ex.name)
+    sessions.push({ date: w.date, sets: ex.sets.map(st => ({ ...st, equipment: st.equipment ?? exEq })), bestE1RM, volume })
   }
 
   sessions.sort((a, b) => b.date.localeCompare(a.date))
