@@ -1,8 +1,9 @@
 .wwb-banner {
   position: fixed;
   bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
+  /* Centered with margins, not transform: press effects that set
+     transform would otherwise drop the -50% and fling it off to the right. */
+  left: 0; right: 0; margin-inline: auto;
   /* Must stay BELOW modal overlays (e.g. GoalRing's .goal-ring-overlay,
      z-index 400) — this used to outrank them, so it visibly rendered on
      top of an open modal's own content instead of being covered by it. */
@@ -23,7 +24,7 @@
   max-width: 380px;
   animation: wwb-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 }
-.wwb-banner:active { transform: translateX(-50%) scale(0.98); }
+.wwb-banner:active { scale: 0.98; }
 
 .wwb-icon {
   flex: none;
@@ -64,8 +65,8 @@
 @media (hover: hover) { .wwb-close:hover { color: var(--text-primary); } }
 
 @keyframes wwb-in {
-  from { opacity: 0; transform: translateX(-50%) translateY(12px) scale(0.95); }
-  to   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+  from { opacity: 0; translate: 0 12px; scale: 0.95; }
+  to   { opacity: 1; translate: 0 0; scale: 1; }
 }
 
 /* Matches BottomNav's own breakpoint (Layout.css/BottomNav.css both use

@@ -53,7 +53,7 @@ export default function WeeklyWrapBanner({ review, onOpen, onDismiss }: {
   }, [])
 
   return (
-    <div ref={ref} className="wwb-banner" role="button" tabIndex={0}
+    <div ref={ref} className="wwb-banner" role="button" tabIndex={0} data-no-press-glow data-press-plain
       aria-description="Swipe down to dismiss"
       onClick={() => { if (!drag.current.moved) onOpen() }}
       onTouchStart={e => { drag.current = { y0: e.touches[0].clientY, dy: 0, t: e.timeStamp, v: 0, active: true, moved: false } }}
