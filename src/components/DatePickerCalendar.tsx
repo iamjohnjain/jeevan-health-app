@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Scale, X } from 'lucide-react'
+import TrendChart from './TrendChart'
 import { useScrollLock } from '../hooks/useScrollLock'
 import { useSwipeToClose } from '../hooks/useSwipeToClose'
 import { localDateStr } from '../data/config'
@@ -53,7 +54,7 @@ function toDateStr(d: Date): string {
  * dot so a glance at the month shows coverage, not just the one day
  * being viewed.
  */
-export default function DatePickerCalendar({ value, markedDates, minDate, maxDate, onChange, onClose, dotBackground, dayRings }: {
+export default function DatePickerCalendar({ value, markedDates, minDate, maxDate, onChange, onClose, dotBackground, dayRings, weights, weightUnit = 'lbs', goalWeight }: {
   value: string
   markedDates: Set<string>
   /** Disables any date before this — used for future-only pickers (a
@@ -71,7 +72,14 @@ export default function DatePickerCalendar({ value, markedDates, minDate, maxDat
   dotBackground?: (date: string) => string | undefined
   /** When given, days with data show the Daily Goals rings instead of a dot. */
   dayRings?: (date: string) => DayRing[] | undefined
+  /** Weigh-ins by date, already in the display unit. When given, a
+      Dates / Weight switch shows each day's weight and a month chart. */
+  weights?: Map<string, number>
+  weightUnit?: string
+  goalWeight?: number
 }) {
+  const [mode, setMode] = useState<'dates' | 'weight'>('dates')
+  const weightMode = mode === 'weight' && !!weights
   const [pressing, setPressing] = useState<string | null>(null)
   const [viewMonth, setViewMonth] = useState(() => {
     const d = new Date(value + 'T12:00:00')
@@ -107,6 +115,27 @@ export default function DatePickerCalendar({ value, markedDates, minDate, maxDat
     cells.push({ dateStr: toDateStr(new Date(firstOfMonth.getFullYear(), firstOfMonth.getMonth(), day)), day })
   }
 
+  // Weight view: this month's weigh-ins, each compared with the one before
+  // it (green when moving toward the goal), plus a month summary + chart.
+  const monthKey = toDateStr(firstOfMonth).slice(0, 7)
+  const sortedWeights = useMemo(() => [...(weights ?? new Map()).entries()].sort((a, b) => a[0].localeCompare(b[0])), [weights])
+  const monthPoints = sortedWeights.filter(([d]) => d.startsWith(monthKey)).map(([date, value]) => ({ date, value }))
+  const prevOf = (date: string) => {
+    let prev: number | undefined
+    for (const [d, v] of sortedWeights) { if (d >= date) break; prev = v }
+    return prev
+  }
+  const startWeight = sortedWeights[0]?.[1]
+  const losing = goalWeight != null && startWeight != null ? goalWeight < startWeight : true
+  const trendClass = (date: string, v: number) => {
+    const p = prevOf(date)
+    if (p == null || Math.abs(v - p) < 0.05) return ''
+    const toward = losing ? v < p : v > p
+    return toward ? 'dp-w--toward' : 'dp-w--away'
+  }
+  const monthChange = monthPoints.length >= 2 ? monthPoints[monthPoints.length - 1].value - monthPoints[0].value : null
+  const lowest = monthPoints.length ? Math.min(...monthPoints.map(p => p.value)) : null
+
   return createPortal(
     <div className="dp-overlay" onClick={onClose}>
       <div className="dp-modal" onClick={e => e.stopPropagation()} style={swipe.style}>
@@ -127,6 +156,19 @@ export default function DatePickerCalendar({ value, markedDates, minDate, maxDat
             </button>
           </div>
 
+          {weights && (
+            <div className="dp-mode" role="tablist" aria-label="Calendar view">
+              <button type="button" role="tab" aria-selected={!weightMode}
+                className={`dp-mode-btn ${!weightMode ? 'dp-mode-btn--on' : ''}`} onClick={() => setMode('dates')}>
+                <CalendarDays size={15} aria-hidden="true" /> Dates
+              </button>
+              <button type="button" role="tab" aria-selected={weightMode}
+                className={`dp-mode-btn ${weightMode ? 'dp-mode-btn--on' : ''}`} onClick={() => setMode('weight')}>
+                <Scale size={15} aria-hidden="true" /> Weight
+              </button>
+            </div>
+          )}
+
           <div className="dp-weekdays">
             {WEEKDAY_LABELS.map((w, i) => <span key={i}>{w}</span>)}
           </div>
@@ -140,11 +182,13 @@ export default function DatePickerCalendar({ value, markedDates, minDate, maxDat
               const isSelected = pressing ? cell.dateStr === pressing : cell.dateStr === value
               const isMarked = markedDates.has(cell.dateStr)
               const isToday = cell.dateStr === realToday
-              const rings = dayRings?.(cell.dateStr)
+              const rings = weightMode ? undefined : dayRings?.(cell.dateStr)
+              const w = weightMode ? weights!.get(cell.dateStr) : undefined
               return (
                 <button
                   key={i}
-                  className={`dp-cell ${rings ? 'dp-cell--rings' : ''} ${isSelected ? 'dp-cell--selected' : ''} ${isToday && !isSelected ? 'dp-cell--today' : ''}`}
+                  aria-label={w != null ? `${cell.dateStr}, ${w.toFixed(1)} ${weightUnit}` : undefined}
+                  className={`dp-cell ${rings ? 'dp-cell--rings' : ''} ${weightMode ? 'dp-cell--weight' : ''} ${w != null ? `dp-cell--has-w ${trendClass(cell.dateStr, w)}` : ''} ${isSelected ? 'dp-cell--selected' : ''} ${isToday && !isSelected ? 'dp-cell--today' : ''}`}
                   disabled={isOutOfRange}
                   data-no-press-glow
                   onPointerDown={() => setPressing(cell.dateStr)}
@@ -154,8 +198,15 @@ export default function DatePickerCalendar({ value, markedDates, minDate, maxDat
                   onClick={() => pick(cell.dateStr)}
                 >
                   {rings && <MiniRings rings={rings} />}
-                  <span className="dp-cell-num">{cell.day}</span>
-                  {isMarked && !dayRings && (
+                  {w != null ? (
+                    <>
+                      <span className="dp-cell-day">{cell.day}</span>
+                      <span className="dp-cell-w">{w.toFixed(1)}</span>
+                    </>
+                  ) : (
+                    <span className="dp-cell-num">{cell.day}</span>
+                  )}
+                  {isMarked && !dayRings && !weightMode && (
                     <span
                       className="dp-cell-dot"
                       style={dotBackground ? { background: dotBackground(cell.dateStr) } : undefined}
@@ -165,6 +216,26 @@ export default function DatePickerCalendar({ value, markedDates, minDate, maxDat
               )
             })}
           </div>
+
+          {weightMode && (
+            <div className="dp-wsum">
+              {monthPoints.length ? (
+                <>
+                  <div className="dp-wsum-stats">
+                    <div><strong>{monthChange == null ? '—' : `${monthChange > 0 ? '+' : ''}${monthChange.toFixed(1)}`}</strong><span>{weightUnit} This Month</span></div>
+                    <div><strong>{lowest?.toFixed(1)}</strong><span>Lowest</span></div>
+                    <div><strong>{monthPoints.length}</strong><span>Weigh-Ins</span></div>
+                  </div>
+                  {monthPoints.length >= 2 && (
+                    <TrendChart data={monthPoints} period="all" color="var(--accent)" gradient unit={` ${weightUnit}`}
+                      formatValue={v => v.toFixed(1)} goalValue={goalWeight} height={120} />
+                  )}
+                </>
+              ) : (
+                <p className="dp-wsum-empty">No weigh-ins this month yet.</p>
+              )}
+            </div>
+          )}
 
           {todayInRange && <button className="dp-today-link" onClick={() => pick(realToday)}>Today</button>}
         </div>

@@ -23,6 +23,8 @@ import NutritionPage from './pages/NutritionPage'
 import AthleticGoals from './pages/AthleticGoals'
 import DashboardSettings from './pages/DashboardSettings'
 import WorkoutProgressPage from './pages/WorkoutProgressPage'
+import CardioHubPage from './pages/CardioHubPage'
+import BadgesPage from './pages/BadgesPage'
 import RecoveryPage from './pages/RecoveryPage'
 import Timeline from './pages/Timeline'
 import BackupRestorePage from './pages/BackupRestorePage'
@@ -87,6 +89,8 @@ export default function App() {
           <Route path="/workouts" element={<WorkoutsPage />} />
           <Route path="/workouts/history" element={<WorkoutHistoryPage />} />
           <Route path="/workouts/progress" element={<WorkoutProgressPage />} />
+          <Route path="/workouts/cardio" element={<CardioHubPage />} />
+          <Route path="/workouts/badges" element={<BadgesPage />} />
           {/* Templates moved behind the Today page's "Template" button; Check-Ins is now the default Progress view */}
           <Route path="/workouts/templates" element={<Navigate to="/workouts" replace />} />
           <Route path="/workouts/checkins" element={<Navigate to="/workouts/progress" replace />} />

@@ -28,6 +28,7 @@
 		A1B2C3D4E5F6A1B2C3D4E544 /* WebAppView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A1B2C3D4E527 /* WebAppView.swift */; };
 		A1B2C3D4E5F6A1B2C3D4E545 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A1B2C3D4E528 /* MainTabView.swift */; };
 		A1B2C3D4E5F6A1B2C3D4E546 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A1B2C3D4E529 /* SettingsView.swift */; };
+		A1B2C3D4E5F6A1B2C3D4E901 /* LiveCardioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A1B2C3D4E900 /* LiveCardioView.swift */; };
 		A1B2C3D4E5F6A1B2C3D4E5A1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A1B2C3D4E5A0 /* Assets.xcassets */; };
 		A1B2C3D4E5F6A1B2C3D4E591 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A1B2C3D4E590 /* PrivacyInfo.xcprivacy */; };
 		A1B2C3D4E5F6A1B2C3D4E610 /* TrustedWebOrigin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A1B2C3D4E600 /* TrustedWebOrigin.swift */; };
@@ -78,6 +79,7 @@
 		A1B2C3D4E5F6A1B2C3D4E527 /* WebAppView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAppView.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A1B2C3D4E528 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A1B2C3D4E529 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A1B2C3D4E900 /* LiveCardioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCardioView.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A1B2C3D4E5A0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A1B2C3D4E590 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A1B2C3D4E600 /* TrustedWebOrigin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrustedWebOrigin.swift; sourceTree = "<group>"; };
@@ -198,6 +200,7 @@
 				A1B2C3D4E5F6A1B2C3D4E527 /* WebAppView.swift */,
 				A1B2C3D4E5F6A1B2C3D4E528 /* MainTabView.swift */,
 				A1B2C3D4E5F6A1B2C3D4E529 /* SettingsView.swift */,
+				A1B2C3D4E5F6A1B2C3D4E900 /* LiveCardioView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -363,6 +366,7 @@
 				A1B2C3D4E5F6A1B2C3D4E544 /* WebAppView.swift in Sources */,
 				A1B2C3D4E5F6A1B2C3D4E545 /* MainTabView.swift in Sources */,
 				A1B2C3D4E5F6A1B2C3D4E546 /* SettingsView.swift in Sources */,
+				A1B2C3D4E5F6A1B2C3D4E901 /* LiveCardioView.swift in Sources */,
 				A1B2C3D4E5F6A1B2C3D4E610 /* TrustedWebOrigin.swift in Sources */,
 				A1B2C3D4E5F6A1B2C3D4E611 /* WebNavigationPolicy.swift in Sources */,
 				A1B2C3D4E5F6A1B2C3D4E612 /* BridgeMessageValidator.swift in Sources */,

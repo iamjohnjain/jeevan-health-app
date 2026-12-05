@@ -15,6 +15,8 @@ struct MainTabView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var showHealthSync = false
+    /// Set by the web app's START button — presents the live GPS tracker.
+    @State private var liveCardio: LiveCardioConfig?
     @State private var webBoundaryState: WebBoundaryState = .loading
     /// Changing this forces SwiftUI to tear down and recreate `WebAppView`
     /// (and with it, a brand-new `WKWebView`) — used by Retry so a stuck
@@ -42,6 +44,32 @@ struct MainTabView: View {
         webContent
             .sheet(isPresented: $showHealthSync) {
                 DashboardView()
+            }
+            .fullScreenCover(item: $liveCardio) { config in
+                LiveCardioView(config: config) { result in
+                    // Queued first, then handed to the page; it stays queued
+                    // until the page confirms it saved it.
+                    LiveCardioStore.add(result, userId: config.userId)
+                    liveCardio = nil
+                    NotificationCenter.default.post(name: .jeevanLiveCardioFinished, object: nil)
+                } onClose: {
+                    liveCardio = nil
+                }
+            }
+            // A session the app was closed in the middle of is kept as it
+            // stood at its last checkpoint.
+            .task {
+                if LiveCardioStore.recoverDraft() {
+                    NotificationCenter.default.post(name: .jeevanLiveCardioFinished, object: nil)
+                }
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-jeevanLiveCardioDemo"), let uid = auth.userId {
+                    liveCardio = LiveCardioConfig(request: .init(
+                        activity: .running, metric: false, voice: false, title: "Tempo Run",
+                        targetDistanceM: 5000, targetDurationSec: nil, targetCalories: nil,
+                        weightKg: 80, ageYears: 34, female: false), userId: uid)
+                }
+                #endif
             }
             // No forced color scheme here: the WebView reports the iPhone's
             // light/dark setting as `prefers-color-scheme`, so the web app's
@@ -248,6 +276,13 @@ struct MainTabView: View {
                 let uid = message["userId"]       as? String
             else { return }
             auth.reconcileWebRefreshedSession(claimedAccessToken: at, claimedRefreshToken: rt, claimedUserId: uid)
+
+        case "startLiveCardio":
+            guard liveCardio == nil,
+                  let request = message["request"] as? BridgeMessageValidator.LiveCardioRequest,
+                  let userId = auth.userId
+            else { return }
+            liveCardio = LiveCardioConfig(request: request, userId: userId)
 
         case "signOut":
             // Web-initiated sign-out, relayed over the bridge (posted from

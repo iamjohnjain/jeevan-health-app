@@ -1,0 +1,128 @@
+/* Cardio tab — calm surfaces; the brand gradient is kept for the selected
+   activity and the START button only. */
+.cardio-hub { display: flex; flex-direction: column; gap: 16px; padding-bottom: 120px; }
+.ch-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.ch-head .page-title { margin: 0; }
+.ch-goals-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px;
+  background: var(--surface-1); border: 1px solid var(--line); color: var(--text-primary);
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+
+/* Activity picker */
+.ch-acts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ch-act {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 68px;
+  border-radius: 16px; background: var(--surface-1); border: 1px solid var(--line); color: var(--text-secondary);
+  font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; transition: color .15s, background .15s;
+}
+.ch-act--on {
+  color: var(--text-primary); border: 1.5px solid transparent;
+  background: linear-gradient(var(--surface-1), var(--surface-1)) padding-box, var(--gradient-brand) border-box;
+}
+
+/* Goals onboarding prompt */
+.ch-setup {
+  display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 18px; text-align: left;
+  background: var(--surface-1); border: 1px solid var(--line); color: var(--text-tertiary); font: inherit; cursor: pointer;
+}
+.ch-setup-icon {
+  width: 40px; height: 40px; border-radius: 12px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--gradient-brand); color: #fff;
+}
+.ch-setup-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ch-setup-text strong { font-size: 16px; color: var(--text-primary); }
+.ch-setup-text span { font-size: 13.5px; line-height: 1.4; }
+
+/* Suggested session */
+.ch-sugg {
+  display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 18px;
+  background: var(--surface-1); border: 1px solid var(--line);
+}
+.ch-sugg-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ch-kicker {
+  display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--text-tertiary);
+}
+.ch-use {
+  min-height: 32px; padding: 0 12px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 700;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--text-secondary);
+}
+.ch-use[aria-checked="true"] {
+  color: var(--text-primary); border: 1.5px solid transparent;
+  background: linear-gradient(var(--surface-2), var(--surface-2)) padding-box, var(--gradient-brand) border-box;
+}
+.ch-sugg-title { font-size: 21px; font-weight: 800; color: var(--text-primary); letter-spacing: -.3px; }
+.ch-sugg-target { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; font-variant-numeric: tabular-nums; }
+.ch-sugg-target strong { font-size: 28px; font-weight: 800; color: var(--text-primary); letter-spacing: -.5px; }
+.ch-sugg-target span { font-size: 15px; font-weight: 600; color: var(--text-secondary); }
+.ch-sugg-structure {
+  margin: 2px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--surface-2);
+  font-size: 14px; line-height: 1.45; color: var(--text-secondary);
+}
+.ch-sugg-why { margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--text-tertiary); }
+
+/* START */
+.ch-start-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 6px 0 4px; }
+.ch-start {
+  position: relative; width: 136px; height: 136px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--gradient-brand); color: #fff;
+  box-shadow: 0 14px 40px -12px rgba(166, 107, 245, .65), 0 6px 18px -8px rgba(251, 138, 76, .5);
+  transition: transform .15s cubic-bezier(.2, .8, .2, 1);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.ch-start::after {
+  content: ''; position: absolute; inset: -8px; border-radius: 50%;
+  border: 1.5px solid rgba(166, 107, 245, .35); animation: chPulse 2.4s ease-out infinite;
+}
+.ch-start span { position: relative; font-size: 22px; font-weight: 900; letter-spacing: .14em; padding-left: .14em; }
+.ch-start:active { transform: scale(.96); }
+.ch-start:focus-visible { outline: 3px solid var(--text-primary); outline-offset: 6px; }
+@keyframes chPulse { 0% { transform: scale(.94); opacity: .9 } 100% { transform: scale(1.12); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .ch-start::after { animation: none; opacity: .6; } }
+.ch-start-sub { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-tertiary); text-align: center; }
+
+/* This week */
+.ch-week {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 18px; overflow: hidden;
+  background: var(--surface-1); border: 1px solid var(--line);
+}
+.ch-week > div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 6px; min-width: 0; }
+.ch-week > div + div { border-left: 1px solid var(--line); }
+.ch-week strong { font-size: 22px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ch-week span { font-size: 12px; color: var(--text-tertiary); text-align: center; }
+
+/* Recent + indoor */
+.ch-recent, .ch-indoor { display: flex; flex-direction: column; gap: 8px; }
+.ch-recent h2, .ch-indoor h2 {
+  margin: 4px 0 2px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-tertiary);
+}
+.ch-recent-row {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; text-align: left;
+  background: var(--surface-1); border: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer;
+}
+.ch-recent-map {
+  width: 56px; height: 44px; flex: none; border-radius: 10px; background: var(--surface-2);
+  display: inline-flex; align-items: center; justify-content: center; color: var(--text-secondary); overflow: hidden;
+}
+.ch-recent-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ch-recent-text strong { font-size: 15px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-recent-text span, .ch-recent-stats span { font-size: 12.5px; color: var(--text-tertiary); }
+.ch-recent-stats { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums; }
+.ch-recent-stats strong { font-size: 15px; color: var(--text-primary); white-space: nowrap; }
+.ch-indoor-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ch-indoor-chip {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border-radius: 999px;
+  background: var(--surface-1); border: 1px solid var(--line); color: var(--text-secondary);
+  font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+}
+
+/* "Live GPS needs the iPhone app" */
+.ch-notice {
+  position: relative; align-self: center; width: calc(100% - 32px); max-width: 380px; margin-bottom: 30vh;
+  display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 26px 20px 18px; text-align: center;
+  border-radius: 22px; background: var(--bg-secondary); border: 1px solid var(--line-strong); color: var(--text-secondary);
+}
+.ch-notice h2 { margin: 4px 0 0; font-size: 19px; font-weight: 800; color: var(--text-primary); }
+.ch-notice p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; }
+.ch-notice-x { position: absolute; top: 10px; right: 10px; }

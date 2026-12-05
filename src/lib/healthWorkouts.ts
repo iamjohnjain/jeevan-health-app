@@ -110,10 +110,19 @@ export function planHealthImport(list: NativeWorkout[], existing: WorkoutSession
     // The same activity typed in by hand that day → fill it in from the
     // device (its numbers are the real ones) instead of a second card.
     const family = activityFamily
+    // An entry with a clock time (a Jeevan GPS session) only takes the
+    // watch workout it actually overlaps — two runs that day stay two.
+    const ws = start.getTime(), we = new Date(w.end).getTime()
+    const overlaps = (c: CardioEntry) => {
+      const cs = c.startTime ? new Date(c.startTime).getTime() : NaN
+      if (!isFinite(cs)) return true
+      const ce = cs + (c.durationMin || 0) * 60_000
+      return cs <= we + 10 * 60_000 && ws <= ce + 10 * 60_000
+    }
     let linked = false
     for (const s of day) {
       if (s.externalId) continue
-      const i = s.cardioEntries.findIndex(c => !c.externalId && family(c.type) === family(entry.type))
+      const i = s.cardioEntries.findIndex(c => !c.externalId && family(c.type) === family(entry.type) && overlaps(c))
       if (i < 0) continue
       const manual = s.cardioEntries[i]
       s.cardioEntries[i] = {

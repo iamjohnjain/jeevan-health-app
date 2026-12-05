@@ -8,7 +8,7 @@ import {
   Lightbulb, Flame,
   ChevronLeft, ChevronRight, Copy, Clipboard,
   LayoutTemplate, Check, X, AlertTriangle, Play, Sparkles,
-  GripVertical, Clock, CalendarDays, CalendarClock, Watch, HeartPulse,
+  GripVertical, Clock, CalendarDays, CalendarClock, Watch, HeartPulse, Navigation,
   Pencil, Timer, Pause, Square, Award,
 } from 'lucide-react'
 import { useRestTimer, formatRestTime } from '../hooks/useRestTimer'
@@ -652,7 +652,7 @@ function WorkoutCard({ w, prMap, exerciseNames, onDelete, onCopy, body }: {
                 {showLift && <span className="workout-type-pill workout-type-pill--lifting">Lifting</span>}
                 {showCardio && <span className="workout-type-pill workout-type-pill--cardio">Cardio</span>}
                 {planned && <span className="workout-type-pill workout-type-pill--planned"><CalendarClock size={11} aria-hidden="true" />Planned</span>}
-                {w.sourceName && <span className="workout-type-pill workout-type-pill--source"><Watch size={11} aria-hidden="true" />{w.sourceName}</span>}
+                {w.sourceName && <span className="workout-type-pill workout-type-pill--source">{w.sourceName === 'Live GPS' ? <Navigation size={11} aria-hidden="true" /> : <Watch size={11} aria-hidden="true" />}{w.sourceName}</span>}
               </div>
               <div className="workout-card-title">{displayActivityName(w.title)}</div>
               <div className="workout-card-meta">
@@ -1212,6 +1212,16 @@ export default function WorkoutsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // ?live=cardio&activity=treadmill — from the Cardio tab's indoor chips:
+  // open a live session with that activity already added.
+  useEffect(() => {
+    if (searchParams.get('live') !== 'cardio') return
+    const a = findCardio(searchParams.get('activity') || 'other-cardio')
+    setActiveWorkoutInitial({ title: displayActivityName(a.name), exercises: [], cardio: [{ type: a.id, name: a.name }] })
+    setShowActiveWorkout(true)
+    setSearchParams(prev => { prev.delete('live'); prev.delete('activity'); return prev }, { replace: true })
+  }, [searchParams, setSearchParams])
+
   const loadDay = useCallback(async (date: string) => {
     const [day, prs, dateTypes] = await Promise.all([
       getWorkoutsForDate(date),
@@ -1238,10 +1248,11 @@ export default function WorkoutsPage() {
     if (!copiedWorkout) return
     // A copy is the user's own entry — it isn't the Apple Health workout it
     // may have been copied from.
-    const { externalId: _x, source: _s, sourceName: _n, startTime: _t, ...rest } = copiedWorkout
-    void _x; void _s; void _n; void _t
-    const cardioEntries = copiedWorkout.cardioEntries?.map(({ externalId: _e, sourceName: _sn, startTime: _st, ...c }) => {
-      void _e; void _sn; void _st
+    // A copy is a new session: no device ids, GPS route/splits or measured heart rate.
+    const { externalId: _x, source: _s, sourceName: _n, startTime: _t, liveId: _l, route: _r, splits: _p, elevationGainM: _g, avgHeartRate: _h, ...rest } = copiedWorkout
+    void _x; void _s; void _n; void _t; void _l; void _r; void _p; void _g; void _h
+    const cardioEntries = copiedWorkout.cardioEntries?.map(({ externalId: _e, sourceName: _sn, startTime: _st, hrMeasured: _hm, ...c }) => {
+      void _e; void _sn; void _st; void _hm
       return { ...c, source: 'Manual', caloriesSource: c.calories != null ? 'manual' as const : c.caloriesSource }
     })
     const imported = copiedWorkout.caloriesCalcMethod === 'imported'

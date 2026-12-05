@@ -122,3 +122,42 @@
 .dp-cell--rings.dp-cell--selected::before {
   content: ''; position: absolute; inset: 30%; border-radius: 50%; background: var(--gradient-brand);
 }
+
+/* ─── Bigger month + Dates / Weight switch ─────────────────────── */
+.dp-body { padding-left: 14px; padding-right: 14px; }
+.dp-grid { row-gap: 8px; }
+.dp-mode {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+.dp-mode-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px;
+  border-radius: 11px; border: 1.5px solid transparent; background: transparent; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--text-secondary);
+}
+.dp-mode-btn--on {
+  color: var(--text-primary); font-weight: 700;
+  background-image: linear-gradient(var(--bg-elevated), var(--bg-elevated)), var(--gradient-brand);
+  background-origin: border-box; background-clip: padding-box, border-box;
+}
+/* Weight cells: same circle as the date view — day number small on top,
+   the weight below, sized so "000.0" fits inside the ring. */
+.dp-cell--weight { gap: 0; }
+.dp-cell--weight .dp-cell-num { color: var(--text-tertiary); font-size: 13px; }
+.dp-cell--has-w { box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.dp-cell-day { font-size: 9.5px; font-weight: 600; line-height: 1; color: var(--text-tertiary); }
+.dp-cell-w {
+  font-size: 12.5px; font-weight: 800; line-height: 1.15; letter-spacing: -0.2px;
+  font-variant-numeric: tabular-nums; color: var(--text-primary);
+}
+.dp-w--toward .dp-cell-w { color: #34D399; }
+.dp-w--away .dp-cell-w { color: #FB8A4C; }
+.dp-cell--selected.dp-cell--has-w { box-shadow: none; }
+.dp-cell--selected .dp-cell-day { color: rgba(255,255,255,.8); }
+.dp-cell--selected .dp-cell-w { color: #fff; }
+.dp-wsum { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+.dp-wsum-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dp-wsum-stats div { display: flex; flex-direction: column; gap: 2px; align-items: center; }
+.dp-wsum-stats strong { font-size: 18px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.dp-wsum-stats span { font-size: 11px; font-weight: 600; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .04em; }
+.dp-wsum-empty { margin: 4px 0; text-align: center; font-size: 14px; color: var(--text-tertiary); }

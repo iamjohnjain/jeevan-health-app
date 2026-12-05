@@ -31,6 +31,19 @@ describe('Apple Health workout import', () => {
     expect(s.cardioEntries?.[0]).toMatchObject({ type: 'running', distanceKm: 5.21, calories: 413, caloriesSource: 'imported' })
   })
 
+  it('links a GPS session only to the watch workout it overlaps', () => {
+    const gps = (startTime: string) => session({
+      id: 'g', type: 'cardio', title: 'Morning Run', exercises: [], liveId: 'x',
+      cardioEntries: [{ type: 'running', durationMin: 31, distanceKm: 5.1, source: 'Jeevan GPS', startTime }],
+    })
+    const same = planHealthImport([run], [gps('2026-12-03T07:00:30')], new Set(), now)
+    expect(same.create).toHaveLength(0)
+    expect(same.update[0].patch.cardioEntries?.[0]).toMatchObject({ distanceKm: 5.21, externalId: 'hk:AAA' })
+    const evening = planHealthImport([run], [gps('2026-12-03T18:30:00')], new Set(), now)
+    expect(evening.update).toHaveLength(0)
+    expect(evening.create).toHaveLength(1)
+  })
+
   it('never imports the same workout twice, or one the user deleted', () => {
     const existing = [session({ id: 'r', type: 'cardio', exercises: [], externalId: 'hk:AAA' })]
     expect(planHealthImport([run], existing, new Set(), now).create).toHaveLength(0)

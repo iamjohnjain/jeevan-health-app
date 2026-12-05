@@ -12,6 +12,9 @@ import WeeklyWrapBanner from '../components/WeeklyWrapBanner'
 import WeeklyWrapCard from '../components/WeeklyWrapCard'
 import './Layout.css'
 import { installHealthWorkoutImport } from '../lib/healthWorkouts'
+import { installLiveCardioListener } from '../lib/liveCardio'
+import WorkoutCelebration from '../components/WorkoutCelebration'
+import type { WorkoutSession } from '../db'
 
 export default function Layout() {
   const navigate = useNavigate()
@@ -50,6 +53,11 @@ export default function Layout() {
   // Apple Health workouts (Apple Watch, Strava…) the iOS app hands over
   // after each sync become sessions in Workouts.
   useEffect(() => installHealthWorkoutImport(), [])
+
+  // Live GPS runs/rides finished in the iPhone app: saved here, then the
+  // finish screen (route, splits, badges) wherever the user is.
+  const [liveDone, setLiveDone] = useState<WorkoutSession | null>(null)
+  useEffect(() => installLiveCardioListener(s => setLiveDone(s)), [])
 
   // Remember when Apple Health last synced (native syncs don't write
   // sync_history), for the Apple Health page and Settings status.
@@ -126,6 +134,7 @@ export default function Layout() {
           onDone={() => { setShowWrap(false); dismiss() }}
         />
       )}
+      {liveDone && <WorkoutCelebration session={liveDone} onDone={() => setLiveDone(null)} />}
     </div>
   )
 }

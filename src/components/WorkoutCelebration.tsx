@@ -8,6 +8,9 @@ import { sessionCalories } from '../lib/workoutCalories'
 import { displayActivityName, findCardio, fmtMinSec, activityFamily, cardioProgress, type ProgressNote, type PastCardio } from '../lib/cardio'
 import { getRecentWorkouts } from '../db/workoutStore'
 import CardioIcon from './icons/CardioIcon'
+import RouteTrace from './RouteTrace'
+import BadgeArt from './BadgeArt'
+import { computeAchievements, newlyEarned, type BadgeState, type RunLevel } from '../lib/achievements'
 import { useUnits } from '../hooks/useUnits'
 import Confetti from './Confetti'
 import AnimatedOverlay from './motion/AnimatedOverlay'
@@ -64,7 +67,13 @@ export default function WorkoutCelebration({ session, onDone }: Props) {
   const km = cardio.reduce((n, c) => n + (c.distanceKm ?? 0), 0)
   const cardioMin = cardio.reduce((n, c) => n + (c.durationMin || 0), 0)
   const burn = sessionCalories(session)
-  const measuredHr = cardio.find(c => c.avgHeartRate && (c.caloriesSource === 'imported' || c.externalId))?.avgHeartRate
+  const measuredHr = cardio.find(c => c.avgHeartRate && (c.hrMeasured || c.caloriesSource === 'imported' || c.externalId))?.avgHeartRate
+  const main: CardioEntry | undefined = [...cardio].sort((a, b) => (b.durationMin || 0) - (a.durationMin || 0))[0]
+  const mainFamily = main ? activityFamily(main.type) : ''
+  const ride = mainFamily === 'cycling'
+  const elevGain = session.elevationGainM ?? 0
+  const noun = totalSets > 0 || !main ? 'Workout'
+    : ({ running: 'Run', cycling: 'Ride', walking: 'Walk', hiking: 'Hike' } as Record<string, string>)[mainFamily] ?? 'Cardio'
   const fmtVolume = totalVolume >= 1000 ? `${(totalVolume / 1000).toFixed(1)}k` : totalVolume.toLocaleString()
   const calStat = burn ? { val: burn.kcal.toLocaleString(), label: burn.measured ? 'Calories' : 'Cal · Est.' } : null
   const stats: { val: string; label: string }[] = []
@@ -76,26 +85,57 @@ export default function WorkoutCelebration({ session, onDone }: Props) {
     stats.push({ val: fmtMinSec(cardioMin > 0 ? cardioMin : session.durationMin), label: 'Time' })
     if (km > 0) {
       stats.push({ val: toUnit(km).toFixed(2), label: unit === 'mi' ? 'Miles' : 'Km' })
-      if (cardioMin > 0) stats.push({ val: fmtMinSec(cardioMin / toUnit(km)), label: `Pace /${unit}` })
+      if (cardioMin > 0) {
+        stats.push(ride
+          ? { val: (toUnit(km) / (cardioMin / 60)).toFixed(1), label: unit === 'mi' ? 'Avg mph' : 'Avg km/h' }
+          : { val: fmtMinSec(cardioMin / toUnit(km)), label: `Pace /${unit}` })
+      }
     }
     if (calStat) stats.push(calStat)
     if (measuredHr) stats.push({ val: String(measuredHr), label: 'Avg BPM' })
+    if (elevGain >= 1) stats.push({ val: `+${Math.round(unit === 'mi' ? elevGain * 3.28084 : elevGain)}`, label: unit === 'mi' ? 'Elev ft' : 'Elev m' })
   }
 
-  // How this compares with earlier sessions of the main activity.
-  const main: CardioEntry | undefined = [...cardio].sort((a, b) => (b.durationMin || 0) - (a.durationMin || 0))[0]
+  // Splits from a live GPS session: fastest one highlighted.
+  const splits = (session.splits ?? []).map((sp, i) => {
+    const d = toUnit(sp.distanceKm)
+    const full = d >= 0.97
+    return {
+      key: i,
+      label: full ? `${unit === 'mi' ? 'Mile' : 'Km'} ${Math.round(toUnit((session.splits ?? []).slice(0, i + 1).reduce((n, x) => n + x.distanceKm, 0)))}` : `${d.toFixed(2)} ${unit}`,
+      value: ride ? `${(d / (sp.durationSec / 3600)).toFixed(1)} ${unit === 'mi' ? 'mph' : 'km/h'}` : `${fmtMinSec(sp.durationSec / 60 / d)} /${unit}`,
+      speed: d / sp.durationSec,
+      full,
+    }
+  })
+  const fullSplits = splits.filter(sp => sp.full)
+  const fastest = fullSplits.length > 1 ? fullSplits.reduce((a, b) => (b.speed > a.speed ? b : a)).key : -1
+  const maxSpeed = Math.max(...splits.map(sp => sp.speed), 0)
+
+  // How this compares with earlier sessions of the main activity, and any
+  // badges or run level this session just unlocked.
   const [progress, setProgress] = useState<ProgressNote[] | null>(null)
+  const [unlocked, setUnlocked] = useState<{ badges: BadgeState[]; level: RunLevel | null }>({ badges: [], level: null })
   useEffect(() => {
-    if (!main) return
     let alive = true
-    getRecentWorkouts(400).then(all => {
-      const fam = activityFamily(main.type)
-      const past: PastCardio[] = all
-        .filter(w => w.id !== session.id)
-        .flatMap(w => (w.cardioEntries ?? [])
-          .filter(c => activityFamily(c.type) === fam && (c.durationMin > 0 || (c.distanceKm ?? 0) > 0))
-          .map(c => ({ date: w.date, durationMin: c.durationMin, distanceKm: c.distanceKm })))
-      if (alive) setProgress(cardioProgress(main, past, unit))
+    getRecentWorkouts(100000).then(all => {
+      const others = all.filter(w => w.id !== session.id)
+      const withThis = others.length === all.length ? [...others, session] : all
+      if (main) {
+        const fam = activityFamily(main.type)
+        const past: PastCardio[] = others
+          .flatMap(w => (w.cardioEntries ?? [])
+            .filter(c => activityFamily(c.type) === fam && (c.durationMin > 0 || (c.distanceKm ?? 0) > 0))
+            .map(c => ({ date: w.date, durationMin: c.durationMin, distanceKm: c.distanceKm })))
+        if (alive) setProgress(cardioProgress(main, past, unit))
+      }
+      const before = computeAchievements(others, unit), after = computeAchievements(withThis, unit)
+      if (alive) {
+        setUnlocked({
+          badges: newlyEarned(before.badges, after.badges).slice(0, 3),
+          level: after.level.index > before.level.index ? after.level.level : null,
+        })
+      }
     }).catch(() => {})
     return () => { alive = false }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,7 +199,11 @@ export default function WorkoutCelebration({ session, onDone }: Props) {
             <span className="wc-card-date">{formatDate(session.date)}</span>
           </div>
 
-          <div className={`wc-card-stats ${stats.length > 3 ? 'wc-card-stats--grid' : ''}`}>
+          {session.route && session.route.length > 1 && (
+            <div className="wc-route"><RouteTrace route={session.route} width={300} height={150} stroke={4} animate /></div>
+          )}
+
+          <div className={`wc-card-stats ${stats.length > 4 ? 'wc-card-stats--grid wc-card-stats--grid3' : stats.length > 3 ? 'wc-card-stats--grid' : ''}`}>
             {stats.map(st => (
               <div key={st.label} className="wc-card-stat">
                 <span className="wc-card-stat-val">{st.val}</span>
@@ -182,6 +226,40 @@ export default function WorkoutCelebration({ session, onDone }: Props) {
                   </div>
                 )
               })}
+            </div>
+          )}
+
+          {splits.length > 0 && (
+            <div className="wc-splits">
+              <span className="wc-progress-label">Splits</span>
+              {splits.slice(0, 8).map(sp => (
+                <div key={sp.key} className={`wc-split ${sp.key === fastest ? 'wc-split--best' : ''}`}>
+                  <span className="wc-split-label">{sp.label}</span>
+                  <span className="wc-split-bar" aria-hidden="true"><span style={{ width: `${Math.max(12, Math.round((sp.speed / maxSpeed) * 100))}%` }} /></span>
+                  <span className="wc-split-val">{sp.value}</span>
+                </div>
+              ))}
+              {splits.length > 8 && <span className="wc-split-more">+{splits.length - 8} more</span>}
+            </div>
+          )}
+
+          {(unlocked.level || unlocked.badges.length > 0) && (
+            <div className="wc-unlocked">
+              <span className="wc-progress-label">Unlocked</span>
+              <div className="wc-unlocked-row">
+                {unlocked.level && (
+                  <div className="wc-unlocked-item">
+                    <BadgeArt shape="shield" label={unlocked.level.name} icon="run" colors={unlocked.level.colors} size={64} />
+                    <span>Level Up: {unlocked.level.name}</span>
+                  </div>
+                )}
+                {unlocked.badges.slice(0, unlocked.level ? 2 : 3).map(b => (
+                  <div key={b.id} className="wc-unlocked-item">
+                    <BadgeArt shape={b.shape} label={b.label} icon={b.icon} colors={b.colors} size={64} />
+                    <span>{b.title}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
@@ -213,7 +291,7 @@ export default function WorkoutCelebration({ session, onDone }: Props) {
           <div className="wc-card-brand">Jeevan</div>
         </div>
 
-        <h2 className="wc-headline">Workout Complete!</h2>
+        <h2 className="wc-headline">{noun} Complete!</h2>
 
         <div className="wc-actions">
           <button className="wc-action-btn" onClick={() => handleDownload()} disabled={sharing}>

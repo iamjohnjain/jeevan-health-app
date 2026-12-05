@@ -43,6 +43,27 @@ enum BridgeMessageValidator {
         /// Face ID / Touch ID (biometricOnly) or biometrics-then-iPhone-passcode.
         case authenticate(requestId: String, biometricOnly: Bool, reason: String)
         case biometryInfo(requestId: String)
+        /// The Cardio tab's START button: open the live GPS tracker.
+        case startLiveCardio(LiveCardioRequest)
+        /// The web app stored these finished live sessions — drop them from
+        /// the native hand-off queue.
+        case liveCardioSaved(ids: [String])
+    }
+
+    /// What START asks the live tracker for — every number range-checked.
+    struct LiveCardioRequest: Equatable {
+        enum Activity: String { case running, cycling, walking, hiking }
+        let activity: Activity
+        let metric: Bool
+        let voice: Bool
+        /// The suggested session's name when it's being run as a goal.
+        let title: String?
+        let targetDistanceM: Double?
+        let targetDurationSec: Double?
+        let targetCalories: Double?
+        let weightKg: Double
+        let ageYears: Double
+        let female: Bool
     }
 
     /// Request ids round-trip back into JS, so keep them to a safe charset.
@@ -148,6 +169,36 @@ enum BridgeMessageValidator {
         case "biometryInfo":
             guard let id = safeRequestId(dict["requestId"]) else { return nil }
             return .biometryInfo(requestId: id)
+
+        case "startLiveCardio":
+            guard let raw = dict["activity"] as? String,
+                  let activity = LiveCardioRequest.Activity(rawValue: raw) else { return nil }
+            func number(_ key: String, _ range: ClosedRange<Double>) -> Double? {
+                guard let n = dict[key] as? NSNumber, !(dict[key] is Bool) else { return nil }
+                let v = n.doubleValue
+                return v.isFinite && range.contains(v) ? v : nil
+            }
+            let title = (dict["title"] as? String)
+                .map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60)) }
+                .flatMap { $0.isEmpty ? nil : $0 }
+            return .startLiveCardio(LiveCardioRequest(
+                activity: activity,
+                metric: (dict["unit"] as? String) == "km",
+                voice: (dict["voice"] as? Bool) ?? true,
+                title: title,
+                targetDistanceM: number("targetDistanceM", 100...500_000),
+                targetDurationSec: number("targetDurationSec", 60...86_400),
+                targetCalories: number("targetCalories", 10...5_000),
+                weightKg: number("weightKg", 25...350) ?? 80,
+                ageYears: number("ageYears", 10...120) ?? 0,
+                female: (dict["sex"] as? String) == "female"
+            ))
+
+        case "liveCardioSaved":
+            guard let list = dict["ids"] as? [Any], !list.isEmpty, list.count <= 50 else { return nil }
+            let ids = list.compactMap { safeRequestId($0) }
+            guard ids.count == list.count else { return nil }
+            return .liveCardioSaved(ids: ids)
 
         case "shareImage":
             // Only an inline PNG/JPEG data URL — never a remote URL the

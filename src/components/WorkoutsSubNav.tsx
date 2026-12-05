@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { Dumbbell, Clock, TrendingUp } from 'lucide-react'
+import { Dumbbell, Clock, TrendingUp, HeartPulse } from 'lucide-react'
 import './WorkoutsSubNav.css'
 
 /** Shared sub-nav for every /workouts/* page. Previously copy-pasted once
@@ -14,6 +14,9 @@ export default function WorkoutsSubNav() {
     <nav className="workouts-subnav">
       <NavLink to="/workouts" end className={({ isActive }) => `wsn-item ${isActive ? 'wsn-item--active' : ''}`}>
         <Dumbbell size={15} /><span>Today</span>
+      </NavLink>
+      <NavLink to="/workouts/cardio" className={({ isActive }) => `wsn-item ${isActive ? 'wsn-item--active' : ''}`}>
+        <HeartPulse size={15} /><span>Cardio</span>
       </NavLink>
       <NavLink to="/workouts/history" className={({ isActive }) => `wsn-item ${isActive ? 'wsn-item--active' : ''}`}>
         <Clock size={15} /><span>History</span>

@@ -1,5 +1,6 @@
 import XCTest
 import WebKit
+import CoreLocation
 @testable import Jeevan
 
 /// Covers the pure, WebKit-independent trust-boundary logic added in
@@ -365,5 +366,57 @@ final class WebBoundaryTests: XCTestCase {
         XCTAssertFalse(AuthManager.isPairedIdentity(
             accessUser: "user-1", refreshUser: "user-1", claimedUserId: "user-2"
         ))
+    }
+
+    // MARK: - Live GPS bridge messages
+
+    func test_bridge_startLiveCardio_validatesAndClamps() {
+        let result = BridgeMessageValidator.validate(
+            handlerName: "jeevanNative", frame: frame(trusted: true),
+            body: ["type": "startLiveCardio", "activity": "cycling", "unit": "km", "voice": false,
+                   "title": "  Tempo Ride  ", "targetDistanceM": 20000, "targetDurationSec": 5,
+                   "weightKg": 82.5, "ageYears": 34, "sex": "female"])
+        guard case .startLiveCardio(let r)? = result else { return XCTFail("expected startLiveCardio") }
+        XCTAssertEqual(r.activity, .cycling)
+        XCTAssertTrue(r.metric)
+        XCTAssertFalse(r.voice)
+        XCTAssertEqual(r.title, "Tempo Ride")
+        XCTAssertEqual(r.targetDistanceM, 20000)
+        XCTAssertNil(r.targetDurationSec)          // 5 s is out of range → dropped
+        XCTAssertEqual(r.weightKg, 82.5)
+        XCTAssertTrue(r.female)
+    }
+
+    func test_bridge_startLiveCardio_rejectsUnknownActivityAndUntrustedFrame() {
+        XCTAssertNil(BridgeMessageValidator.validate(
+            handlerName: "jeevanNative", frame: frame(trusted: true),
+            body: ["type": "startLiveCardio", "activity": "teleport"]))
+        XCTAssertNil(BridgeMessageValidator.validate(
+            handlerName: "jeevanNative", frame: frame(trusted: false),
+            body: ["type": "startLiveCardio", "activity": "running"]))
+        XCTAssertNil(BridgeMessageValidator.validate(
+            handlerName: "jeevanNative", frame: frame(trusted: true, isMainFrame: false),
+            body: ["type": "startLiveCardio", "activity": "running"]))
+    }
+
+    func test_bridge_liveCardioSaved_requiresSafeIds() {
+        XCTAssertEqual(BridgeMessageValidator.validate(
+            handlerName: "jeevanNative", frame: frame(trusted: true),
+            body: ["type": "liveCardioSaved", "ids": ["6F1C2B9A-0D3E-4C55-9E21-7A0B5C3D2E10"]]),
+            .liveCardioSaved(ids: ["6F1C2B9A-0D3E-4C55-9E21-7A0B5C3D2E10"]))
+        XCTAssertNil(BridgeMessageValidator.validate(
+            handlerName: "jeevanNative", frame: frame(trusted: true),
+            body: ["type": "liveCardioSaved", "ids": ["../etc/passwd"]]))
+        XCTAssertNil(BridgeMessageValidator.validate(
+            handlerName: "jeevanNative", frame: frame(trusted: true),
+            body: ["type": "liveCardioSaved", "ids": []]))
+    }
+
+    func test_liveRoute_thinsLongPathsAndKeepsEnds() {
+        let pts = (0..<5000).map { CLLocationCoordinate2D(latitude: 37 + Double($0) * 1e-5, longitude: -122 + sin(Double($0) / 200) * 1e-3) }
+        let thin = LiveRoute.thin(pts, maxPoints: 800)
+        XCTAssertLessThanOrEqual(thin.count, 800)
+        XCTAssertEqual(thin.first?.latitude, pts.first?.latitude)
+        XCTAssertEqual(thin.last?.latitude, pts.last?.latitude)
     }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Flame, HeartPulse, Watch, X } from 'lucide-react'
+import { Flame, HeartPulse, Watch, X, Navigation } from 'lucide-react'
 import type { CardioEntry } from '../db'
 import CardioIcon from './icons/CardioIcon'
 import { findCardio, withCalories, displayActivityName, type BodyStats } from '../lib/cardio'
@@ -104,7 +104,7 @@ export default function CardioEntryRow({ entry, body, onChange, onRemove, planne
   const setCalories = (v: number | undefined) => onChange(v == null
     ? withCalories({ ...entry, calories: undefined, caloriesSource: undefined }, body)
     : { ...entry, calories: Math.round(v), caloriesSource: 'manual' })
-  const device = entry.caloriesSource === 'imported' || !!entry.externalId
+  const device = entry.caloriesSource === 'imported' || !!entry.externalId || !!entry.hrMeasured
   const tag = entry.calories == null ? null
     : entry.caloriesSource === 'imported' ? 'Measured'
     : entry.caloriesSource === 'manual' ? 'Entered'
@@ -117,7 +117,7 @@ export default function CardioEntryRow({ entry, body, onChange, onRemove, planne
         <span className="cardio-entry-name">{name}</span>
         {entry.sourceName && (
           <span className="cardio-src" title={`Recorded by ${entry.sourceName}`}>
-            <Watch size={11} aria-hidden="true" />{entry.sourceName}
+            {entry.sourceName === 'Live GPS' ? <Navigation size={11} aria-hidden="true" /> : <Watch size={11} aria-hidden="true" />}{entry.sourceName}
           </span>
         )}
         {dragHandle}

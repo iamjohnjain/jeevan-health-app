@@ -27,6 +27,7 @@ import { SkeletonSection } from '../components/Skeleton'
 import PullToRefresh from '../components/PullToRefresh'
 import { isInsideNativeApp, openNativeHealthSync } from '../layout/BottomNav'
 import './Dashboard.css'
+import { getWeightHistory } from '../db/timelineStore'
 
 function todayDateStr() {
   return localDateStr()
@@ -347,6 +348,14 @@ export default function Dashboard() {
   const [showDatePicker, setShowDatePicker] = useState(false)
   const [markedDates, setMarkedDates] = useState<Set<string>>(new Set())
   const [dayRingData, setDayRingData] = useState<Map<string, Record<RingId, number>>>(new Map())
+  // Weigh-ins for the calendar's Weight view (display unit), loaded when it opens.
+  const [weightMap, setWeightMap] = useState<Map<string, number>>(new Map())
+  useEffect(() => {
+    if (!showDatePicker) return
+    getWeightHistory(730).then(points => {
+      setWeightMap(new Map(points.map(p => [p.date, isMetric ? p.value / 2.20462 : p.value])))
+    }).catch(() => {})
+  }, [showDatePicker, isMetric])
   const ringCfg = useRingConfig()
 
   useEffect(() => {
@@ -473,6 +482,9 @@ export default function Dashboard() {
           maxDate={todayDateStr()}
           onChange={setViewDate}
           onClose={() => setShowDatePicker(false)}
+          weights={weightMap}
+          weightUnit={isMetric ? 'kg' : 'lbs'}
+          goalWeight={profileData?.goalWeightKg != null ? (isMetric ? profileData.goalWeightKg : profileData.goalWeightKg * 2.20462) : undefined}
         />
       )}
 

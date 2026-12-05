@@ -41,6 +41,23 @@
 	<key>NSHealthShareUsageDescription</key>
 	<string>Jeevan AI Health Coach reads your health data from Apple Health to sync it to your own personal dashboard and power your AI coach's recommendations. It's stored in your own private account and is never sold or shared with advertisers.</string>
 
+	<!-- Location — only while recording a live run/ride/walk/hike the user
+	     started (Cardio → START). "location" background mode keeps that
+	     session recording with the screen locked; nothing is tracked
+	     outside a session. Precise location is requested just for the
+	     session if the user chose approximate. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Jeevan uses your location while you record a run, ride, walk or hike to map your route and measure distance, pace and splits. It's only used during a session you start.</string>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+	<dict>
+		<key>LiveTracking</key>
+		<string>Precise location measures your distance and pace accurately during this session.</string>
+	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
+
 	<!-- Google sign-in redirect — caught by ASWebAuthenticationSession, not app URL
 	     handling, but registered here too so the scheme is reserved and documented. -->
 	<key>CFBundleURLTypes</key>

@@ -169,6 +169,9 @@ struct WebAppView: UIViewRepresentable {
             if (window.location.origin !== "\(trustedOrigin)") { return; }
 
             window.__jeevanNativeApp = true;
+            // Native features this build supports — the page only offers
+            // them when listed (an older build ignores unknown messages).
+            window.__jeevanNativeFeatures = ["liveCardio"];
 
             var session = {
               "access_token":  "\(tok)",
@@ -253,6 +256,12 @@ struct WebAppView: UIViewRepresentable {
                 self,
                 selector: #selector(handleNativeSyncComplete(_:)),
                 name: .jeevanNativeSyncComplete,
+                object: nil
+            )
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(handleLiveCardioFinished(_:)),
+                name: .jeevanLiveCardioFinished,
                 object: nil
             )
         }
@@ -342,6 +351,9 @@ struct WebAppView: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             guard let url = webView.url, TrustedWebOrigin.matches(url) else { return }
             onStateChange?(.ready)
+            // A live session finished while the page was away (reload,
+            // crash recovery) — hand it over now. The page dedupes by id.
+            injectPendingLiveCardio()
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -597,6 +609,12 @@ struct WebAppView: UIViewRepresentable {
                 ctx.evaluatePolicy(policy, localizedReason: reason) { [weak self] ok, _ in
                     DispatchQueue.main.async { self?.reply(id, ok ? "{ok:true}" : "{ok:false}") }
                 }
+            case .startLiveCardio(let request):
+                DispatchQueue.main.async { [weak self] in
+                    self?.onMessage?(["type": "startLiveCardio", "request": request])
+                }
+            case .liveCardioSaved(let ids):
+                LiveCardioStore.remove(ids: ids)
             case .biometryInfo(let id):
                 let ctx = LAContext()
                 var err: NSError?
@@ -659,6 +677,37 @@ struct WebAppView: UIViewRepresentable {
             sheet.popoverPresentationController?.sourceView = wv
             sheet.popoverPresentationController?.sourceRect = CGRect(x: wv.bounds.midX, y: wv.bounds.midY, width: 0, height: 0)
             top.present(sheet, animated: true)
+        }
+
+        // MARK: Native → Web injection (live GPS sessions)
+
+        @objc private func handleLiveCardioFinished(_ note: Notification) {
+            injectPendingLiveCardio()
+        }
+
+        /// Hands every finished live session for THIS account to the page.
+        /// They stay queued natively until the page confirms it stored them
+        /// (`liveCardioSaved`), so nothing is lost to a reload mid-hand-off.
+        private func injectPendingLiveCardio() {
+            guard let wv = webView, isActive,
+                  isValidSession?(expectedUserId, expectedEpoch) ?? false else { return }
+            let pending = LiveCardioStore.pending(for: expectedUserId)
+            guard !pending.isEmpty,
+                  let data = try? JSONEncoder().encode(pending),
+                  let json = String(data: data, encoding: .utf8) else { return }
+            let generationAtCapture = navigationGeneration
+            let script = """
+            (function() {
+              if (window.location.origin !== "\(TrustedWebOrigin.productionURL.absoluteString)") { return; }
+              window.__jeevanLiveCardioResults = (window.__jeevanLiveCardioResults || []).concat(\(json));
+              window.dispatchEvent(new CustomEvent('native-live-cardio-result'));
+            })();
+            """
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isActive, generationAtCapture == self.navigationGeneration,
+                      let url = wv.url, TrustedWebOrigin.matches(url), !wv.isLoading else { return }
+                wv.evaluateJavaScript(script)
+            }
         }
 
         // MARK: Native → Web injection (HealthKit sync results)

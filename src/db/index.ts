@@ -91,6 +91,8 @@ export interface CardioEntry {
   /** HealthKit workout this entry came from ("hk:<uuid>") — never re-imported. */
   externalId?: string
   startTime?: string        // ISO
+  /** Heart rate here was measured live by a watch during a Jeevan GPS session. */
+  hrMeasured?: boolean
 }
 
 export interface WorkoutSession {
@@ -121,6 +123,12 @@ export interface WorkoutSession {
   sourceName?: string
   avgHeartRate?: number
   startTime?: string        // ISO
+  /** Live GPS sessions: the path ([lat, lon], thinned) and per-mile/km splits. */
+  route?: [number, number][]
+  splits?: { distanceKm: number; durationSec: number }[]
+  elevationGainM?: number
+  /** Id of the Jeevan GPS session this came from — a re-delivered result is never saved twice. */
+  liveId?: string
   createdAt: string
   updatedAt: string
 }

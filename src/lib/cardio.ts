@@ -169,7 +169,8 @@ const fmtGap = (min: number) => fmtMinSec(Math.abs(min))
     excludes this session. */
 export function cardioProgress(entry: { type: string; durationMin: number; distanceKm?: number }, past: PastCardio[], unit: 'mi' | 'km'): ProgressNote[] {
   const name = displayActivityName(findCardio(entry.type).name)
-  if (!past.length) return [{ kind: 'first', text: `First ${name} logged — your baseline to beat.` }]
+  const outdoor: Record<string, string> = { running: 'run', cycling: 'ride', walking: 'walk', hiking: 'hike' }
+  if (!past.length) return [{ kind: 'first', text: `First ${outdoor[findCardio(entry.type).id] ?? name} logged — your baseline to beat.` }]
   const toUnit = (km: number) => (unit === 'mi' ? km / KM_PER_MI_ : km)
   const notes: ProgressNote[] = []
   const last = past[0]
